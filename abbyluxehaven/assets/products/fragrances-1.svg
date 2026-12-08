@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample Blush Fragrance Visual">
+  <rect width="400" height="400" fill="#f8f6f0"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#c8a35d" stroke-width="1.2" opacity="0.65"/>
+  <rect x="176" y="96" width="48" height="32" rx="4" fill="#c8a35d"/>
+  <rect x="184" y="128" width="32" height="20" fill="#151515"/>
+  <rect x="136" y="148" width="128" height="148" rx="14" fill="#ffffff" stroke="#c8a35d" stroke-width="2"/>
+  <rect x="156" y="182" width="88" height="76" fill="#f8f6f0" stroke="#c8a35d" stroke-width="1"/>
+  <text x="200" y="226" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="22" fill="#a27b36">AL</text>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#8f6c2f">FRAGRANCES · SAMPLE</text>
+</svg>
+

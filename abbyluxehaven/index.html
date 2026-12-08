@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>ABBYLUXEHAVEN | Where Style Meets Elegance</title>
+  <meta name="description" content="Shop stylish and affordable clothing, sneakers, bags, jewellery, sunglasses and fragrances at ABBYLUXEHAVEN.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">WHERE STYLE MEETS ELEGANCE · Nationwide delivery available</div>
+
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="ABBYLUXEHAVEN home">
+      <span class="brand-mark">A<span class="gold-swoosh">〜</span>L</span>
+      <span class="brand-name">ABBYLUXEHAVEN<small>WHERE STYLE MEETS ELEGANCE</small></span>
+    </a>
+
+    <nav id="site-nav" aria-label="Primary navigation">
+      <a href="#shop">Shop</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+      <a href="checkout.html">Checkout</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="cart-button" id="open-cart" type="button" aria-label="Open shopping cart" aria-expanded="false" aria-controls="cart-drawer">
+        Bag <span id="cart-count" data-cart-count>0</span>
+      </button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="site-nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">YOUR ONE-STOP LIFESTYLE STORE</p>
+        <h1>Shop smart.<br><em>Shop luxe.</em></h1>
+        <p>Discover fashion, sneakers, accessories and fragrances selected to help you look good and feel great.</p>
+        <a class="button button-gold" href="#shop">Explore the collection <span>↗</span></a>
+        <div class="hero-notes"><span>✦ Stylish</span><span>✦ Affordable</span><span>✦ Reliable</span></div>
+      </div>
+      <div class="hero-art" role="img" aria-label="Luxury black and gold fashion collection">
+        <div class="art-card art-card-one"><span>THE STYLE EDIT</span><b>Wear<br>your<br>confidence.</b></div>
+        <div class="art-card art-card-two"><span>ABBYLUXEHAVEN</span><b>QUALITY<br>MEETS STYLE</b><small>CLOTHING · SNEAKERS · BEAUTY</small></div>
+        <div class="art-orbit"></div>
+      </div>
+    </section>
+
+    <section class="trust-strip">
+      <div><span>♧</span><b>Nationwide delivery</b><small>Delivery arranged at checkout</small></div>
+      <div><span>◇</span><b>Secure checkout</b><small>Online payment integration coming next</small></div>
+      <div><span>♡</span><b>Personal service</b><small>Need help? Chat with us</small></div>
+    </section>
+
+    <section class="shop-section" id="shop">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">THE COLLECTION</p>
+          <h2>Find your next favourite.</h2>
+        </div>
+        <p>Thoughtful style. Everyday confidence.</p>
+      </div>
+
+      <div class="shop-toolbar">
+        <div class="filters" id="filters" role="group" aria-label="Filter products by category">
+          <button class="filter active" type="button" data-category="All">All products</button>
+          <button class="filter" type="button" data-category="Clothing">Clothing</button>
+          <button class="filter" type="button" data-category="Sneakers">Sneakers</button>
+          <button class="filter" type="button" data-category="Shoes">Shoes</button>
+          <button class="filter" type="button" data-category="Bags">Bags</button>
+          <button class="filter" type="button" data-category="Jewellery">Jewellery</button>
+          <button class="filter" type="button" data-category="Watches">Watches</button>
+          <button class="filter" type="button" data-category="Sunglasses">Sunglasses</button>
+          <button class="filter" type="button" data-category="Fragrances">Fragrances</button>
+        </div>
+
+        <div class="search-box">
+          <label class="sr-only" for="product-search">Search products</label>
+          <input
+            id="product-search"
+            type="search"
+            placeholder="Search products, colours, sizes..."
+            autocomplete="off"
+          >
+          <button id="clear-search" class="clear-search" type="button" aria-label="Clear search" hidden>×</button>
+        </div>
+      </div>
+
+      <div class="catalog-meta">
+        <p id="results-count" class="results-count" aria-live="polite"></p>
+        <p class="sample-notice">Click any product to view full details, colours, and sizes.</p>
+      </div>
+
+      <div class="product-grid" id="product-grid"></div>
+    </section>
+
+    <section class="brand-story" id="about">
+      <div class="story-symbol">AL</div>
+      <div>
+        <p class="eyebrow">A LITTLE ABOUT US</p>
+        <h2>Because you deserve<br><em>the best, always.</em></h2>
+        <p>ABBYLUXEHAVEN brings fashion and lifestyle essentials together in one place. Our promise is simple: stylish choices, clear communication and a shopping experience that feels special.</p>
+      </div>
+    </section>
+
+    <section class="contact-section" id="contact">
+      <div>
+        <p class="eyebrow">LET'S CONNECT</p>
+        <h2>Need help choosing?</h2>
+        <p>Message us on WhatsApp for product questions, availability and orders.</p>
+      </div>
+      <a class="button button-dark" id="contact-whatsapp" data-whatsapp-link href="#" target="_blank" rel="noopener noreferrer">Chat on WhatsApp ↗</a>
+    </section>
+  </main>
+
+  <footer>
+    <a class="footer-brand" href="#">ABBYLUXEHAVEN</a>
+    <span>CLOTHING · SNEAKERS · SHOES · BAGS · JEWELLERY · WATCHES · FRAGRANCES</span>
+    <small>© <span id="year"></span> ABBYLUXEHAVEN. All rights reserved.</small>
+  </footer>
+
+  <div class="overlay" id="overlay"></div>
+
+  <aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-label="Shopping cart" aria-hidden="true">
+    <div class="cart-head">
+      <div>
+        <p class="eyebrow">YOUR SELECTION</p>
+        <h2>Your shopping bag</h2>
+      </div>
+      <button id="close-cart" class="icon-button" type="button" aria-label="Close cart">×</button>
+    </div>
+    <div id="cart-items" class="cart-items"></div>
+    <div class="cart-bottom">
+      <div class="subtotal">
+        <span>Subtotal</span>
+        <strong id="cart-subtotal">₦0</strong>
+      </div>
+      <small>Delivery charges will be confirmed at checkout before dispatch.</small>
+      <a id="proceed-checkout" href="checkout.html" class="button button-gold full-width">Proceed to Checkout ↗</a>
+      <button id="online-checkout" type="button" class="button button-outline full-width">Pay online</button>
+      <p class="checkout-note" id="payment-note">Online payments will be enabled after secure payment setup.</p>
+    </div>
+  </aside>
+
+  <div class="modal-backdrop" id="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-product-title" aria-hidden="true">
+    <div class="modal-card">
+      <button id="close-modal" class="icon-button modal-close" type="button" aria-label="Close product details">×</button>
+      <div class="modal-grid">
+        <div class="modal-media" id="modal-media"></div>
+        <div class="modal-body">
+          <p class="eyebrow" id="modal-category"></p>
+          <h2 id="modal-product-title"></h2>
+          <p class="modal-price" id="modal-price"></p>
+          <dl class="modal-specs">
+            <div>
+              <dt>Available colours</dt>
+              <dd id="modal-colours"></dd>
+            </div>
+            <div>
+              <dt>Available sizes</dt>
+              <dd id="modal-sizes"></dd>
+            </div>
+          </dl>
+          <p class="modal-description" id="modal-description"></p>
+          <p class="modal-sample-tag" id="modal-sample-note"></p>
+
+          <div class="modal-actions">
+            <div class="modal-qty" aria-label="Select quantity">
+              <button type="button" id="modal-qty-minus" aria-label="Decrease quantity">−</button>
+              <span id="modal-qty-value">1</span>
+              <button type="button" id="modal-qty-plus" aria-label="Increase quantity">+</button>
+            </div>
+            <button type="button" id="modal-add-to-cart" class="button button-gold modal-add-btn">Add to bag</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="store-utils.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

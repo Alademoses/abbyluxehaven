@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample Signature Mini Bag Visual">
+  <rect width="400" height="400" fill="#f8f6f0"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#c8a35d" stroke-width="1.2" opacity="0.65"/>
+  <path d="M155 152 C155 98, 245 98, 245 152" fill="none" stroke="#c8a35d" stroke-width="6"/>
+  <rect x="115" y="152" width="170" height="140" rx="12" fill="#151515" stroke="#c8a35d" stroke-width="2"/>
+  <path d="M115 198 L200 226 L285 198" fill="none" stroke="#c8a35d" stroke-width="2"/>
+  <circle cx="200" cy="226" r="8" fill="#e9d39a"/>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#8f6c2f">BAGS · SAMPLE</text>
+</svg>
+

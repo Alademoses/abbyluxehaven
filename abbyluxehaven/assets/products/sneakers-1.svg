@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample Street Sneakers Visual">
+  <rect width="400" height="400" fill="#f8f6f0"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#c8a35d" stroke-width="1.2" opacity="0.65"/>
+  <path d="M84 238 Q125 225 148 164 L182 152 Q202 184 242 186 L296 210 Q320 220 318 248 L84 248 Z" fill="#151515" stroke="#c8a35d" stroke-width="2"/>
+  <rect x="82" y="246" width="238" height="22" rx="8" fill="#ffffff" stroke="#151515" stroke-width="2"/>
+  <line x1="172" y1="184" x2="205" y2="176" stroke="#e9d39a" stroke-width="3"/>
+  <line x1="186" y1="196" x2="218" y2="188" stroke="#e9d39a" stroke-width="3"/>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#8f6c2f">SNEAKERS · SAMPLE</text>
+</svg>
+

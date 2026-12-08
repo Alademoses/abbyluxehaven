@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample White Sneakers Visual">
+  <rect width="400" height="400" fill="#eee7d8"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#b38a43" stroke-width="1.2" opacity="0.7"/>
+  <path d="M86 236 Q128 220 152 166 L186 156 Q204 184 244 188 L296 212 Q318 220 316 246 L86 246 Z" fill="#ffffff" stroke="#191919" stroke-width="2"/>
+  <rect x="84" y="244" width="234" height="22" rx="8" fill="#151515"/>
+  <path d="M148 214 L268 214" stroke="#c8a35d" stroke-width="3"/>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#8f6c2f">SNEAKERS · SAMPLE</text>
+</svg>
+

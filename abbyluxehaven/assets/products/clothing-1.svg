@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample Clothing Visual">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8f6f0"/>
+      <stop offset="100%" stop-color="#ede6d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#c8a35d" stroke-width="1.2" opacity="0.65"/>
+  <path d="M145 102 L175 90 Q200 112 225 90 L255 102 L292 146 L262 174 L242 152 L242 302 L158 302 L158 152 L138 174 L108 146 Z" fill="#151515" stroke="#c8a35d" stroke-width="2"/>
+  <path d="M175 90 Q200 120 225 90" fill="none" stroke="#e9d39a" stroke-width="2"/>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#8f6c2f">CLOTHING · SAMPLE</text>
+</svg>
+

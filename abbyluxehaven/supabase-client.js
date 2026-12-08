@@ -1,0 +1,296 @@
+// Lightweight Supabase REST, Auth & Storage client (zero external dependencies, works on file:// and https://).
+(function () {
+  const SESSION_KEY = "abbyluxehaven-admin-session";
+
+  function getConfig() {
+    const cfg = window.ABBY_CONFIG || {};
+    return {
+      url: String(cfg.SUPABASE_URL || "").replace(/\/+$/, ""),
+      anonKey: String(cfg.SUPABASE_ANON_KEY || "").trim(),
+      bucket: String(cfg.SUPABASE_STORAGE_BUCKET || "product-images").trim()
+    };
+  }
+
+  function isConfigured() {
+    const { url, anonKey } = getConfig();
+    return Boolean(url && anonKey);
+  }
+
+  function getStoredSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession(session) {
+    if (!session) {
+      localStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+
+  function buildHeaders(useAuth, extra) {
+    const { anonKey } = getConfig();
+    const session = getStoredSession();
+    const token = useAuth && session && session.access_token ? session.access_token : anonKey;
+    return Object.assign(
+      {
+        apikey: anonKey,
+        Authorization: "Bearer " + token
+      },
+      extra || {}
+    );
+  }
+
+  async function request(path, options) {
+    const { url } = getConfig();
+    if (!isConfigured()) {
+      throw new Error("Supabase is not configured in config.js.");
+    }
+    const opts = options || {};
+    const res = await fetch(url + path, {
+      method: opts.method || "GET",
+      headers: opts.headers || buildHeaders(Boolean(opts.useAuth)),
+      body: opts.body
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (!res.ok) {
+      const message =
+        (data && (data.msg || data.message || data.error_description || data.error)) ||
+        "Request failed with status " + res.status;
+      const err = new Error(message);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function signIn(email, password) {
+    const data = await request("/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: buildHeaders(false, { "Content-Type": "application/json" }),
+      body: JSON.stringify({ email, password })
+    });
+    saveSession(data);
+    return data;
+  }
+
+  async function signOut() {
+    try {
+      const session = getStoredSession();
+      if (isConfigured() && session && session.access_token) {
+        await request("/auth/v1/logout", {
+          method: "POST",
+          headers: buildHeaders(true)
+        });
+      }
+    } finally {
+      saveSession(null);
+    }
+  }
+
+  async function refreshSession() {
+    const session = getStoredSession();
+    if (!session || !session.refresh_token || !isConfigured()) return null;
+    try {
+      const refreshed = await request("/auth/v1/token?grant_type=refresh_token", {
+        method: "POST",
+        headers: buildHeaders(false, { "Content-Type": "application/json" }),
+        body: JSON.stringify({ refresh_token: session.refresh_token })
+      });
+      saveSession(refreshed);
+      return refreshed;
+    } catch {
+      saveSession(null);
+      return null;
+    }
+  }
+
+  async function getCurrentUser() {
+    const session = getStoredSession();
+    if (!session || !session.access_token || !isConfigured()) return null;
+    try {
+      return await request("/auth/v1/user", {
+        headers: buildHeaders(true)
+      });
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        const refreshed = await refreshSession();
+        if (refreshed && refreshed.access_token) {
+          try {
+            return await request("/auth/v1/user", {
+              headers: buildHeaders(true)
+            });
+          } catch {
+            saveSession(null);
+          }
+        }
+      }
+      return null;
+    }
+  }
+
+  async function isAdminUser(userId) {
+    if (!userId) return false;
+    const rows = await request(
+      "/rest/v1/admin_users?select=user_id&user_id=eq." + encodeURIComponent(userId),
+      { headers: buildHeaders(true) }
+    );
+    return Array.isArray(rows) && rows.length > 0;
+  }
+
+  async function fetchCategories() {
+    return request("/rest/v1/categories?select=*&order=sort_order.asc,name.asc");
+  }
+
+  async function createCategory(name, sortOrder) {
+    const slug = String(name)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    return request("/rest/v1/categories", {
+      method: "POST",
+      headers: buildHeaders(true, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      }),
+      body: JSON.stringify({
+        name: String(name).trim(),
+        slug: slug || "category-" + Date.now(),
+        sort_order: Number(sortOrder) || 99
+      })
+    });
+  }
+
+  async function deleteCategory(id) {
+    return request("/rest/v1/categories?id=eq." + encodeURIComponent(id), {
+      method: "DELETE",
+      headers: buildHeaders(true)
+    });
+  }
+
+  async function fetchProducts(includeOutOfStock) {
+    const filter = includeOutOfStock ? "" : "&in_stock=eq.true";
+    return request("/rest/v1/products?select=*&order=created_at.desc" + filter);
+  }
+
+  async function createProduct(payload) {
+    return request("/rest/v1/products", {
+      method: "POST",
+      headers: buildHeaders(true, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      }),
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async function updateProduct(id, payload) {
+    return request("/rest/v1/products?id=eq." + encodeURIComponent(id), {
+      method: "PATCH",
+      headers: buildHeaders(true, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      }),
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async function deleteProduct(id) {
+    return request("/rest/v1/products?id=eq." + encodeURIComponent(id), {
+      method: "DELETE",
+      headers: buildHeaders(true)
+    });
+  }
+
+  async function uploadProductImage(file) {
+    const { url, bucket } = getConfig();
+    if (!isConfigured()) throw new Error("Supabase is not configured.");
+    if (!file || !file.type || file.type.indexOf("image/") !== 0) {
+      throw new Error("Please select a valid image file (JPG, PNG, WebP, GIF, or SVG).");
+    }
+    const maxBytes = 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      throw new Error("Image must be 5 MB or smaller.");
+    }
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const safeName = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+    const objectPath = "products/" + safeName;
+    const res = await fetch(url + "/storage/v1/object/" + bucket + "/" + objectPath, {
+      method: "POST",
+      headers: buildHeaders(true, {
+        "Content-Type": file.type || "application/octet-stream",
+        "x-upsert": "true"
+      }),
+      body: file
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error("Image upload failed: " + errText);
+    }
+    return url + "/storage/v1/object/public/" + bucket + "/" + objectPath;
+  }
+
+  async function createOrder(orderPayload) {
+    return request("/rest/v1/orders", {
+      method: "POST",
+      headers: buildHeaders(false, {
+        "Content-Type": "application/json",
+        Prefer: "return=minimal"
+      }),
+      body: JSON.stringify(orderPayload)
+    });
+  }
+
+  async function fetchOrders() {
+    return request("/rest/v1/orders?select=*&order=created_at.desc", {
+      headers: buildHeaders(true)
+    });
+  }
+
+  async function updateOrderStatus(id, orderStatus) {
+    return request("/rest/v1/orders?id=eq." + encodeURIComponent(id), {
+      method: "PATCH",
+      headers: buildHeaders(true, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      }),
+      body: JSON.stringify({
+        order_status: orderStatus,
+        updated_at: new Date().toISOString()
+      })
+    });
+  }
+
+  window.AbbySupabase = {
+    isConfigured,
+    getStoredSession,
+    signIn,
+    signOut,
+    getCurrentUser,
+    isAdminUser,
+    fetchCategories,
+    createCategory,
+    deleteCategory,
+    fetchProducts,
+    createProduct,
+    updateProduct,
+    deleteProduct,
+    uploadProductImage,
+    createOrder,
+    fetchOrders,
+    updateOrderStatus
+  };
+})();
+

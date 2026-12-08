@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample Sunglasses Visual">
+  <rect width="400" height="400" fill="#f8f6f0"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#c8a35d" stroke-width="1.2" opacity="0.65"/>
+  <rect x="86" y="164" width="96" height="68" rx="18" fill="#151515" stroke="#c8a35d" stroke-width="3.5"/>
+  <rect x="218" y="164" width="96" height="68" rx="18" fill="#151515" stroke="#c8a35d" stroke-width="3.5"/>
+  <path d="M182 184 Q200 174 218 184" fill="none" stroke="#c8a35d" stroke-width="4"/>
+  <line x1="106" y1="184" x2="140" y2="216" stroke="#e9d39a" stroke-width="2" opacity="0.55"/>
+  <line x1="238" y1="184" x2="272" y2="216" stroke="#e9d39a" stroke-width="2" opacity="0.55"/>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#8f6c2f">SUNGLASSES · SAMPLE</text>
+</svg>
+

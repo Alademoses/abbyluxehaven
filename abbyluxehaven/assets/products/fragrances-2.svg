@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Sample Oud Fragrance Visual">
+  <rect width="400" height="400" fill="#141414"/>
+  <rect x="28" y="28" width="344" height="344" fill="none" stroke="#c8a35d" stroke-width="1.2" opacity="0.7"/>
+  <rect x="174" y="96" width="52" height="34" rx="4" fill="#e9d39a"/>
+  <rect x="184" y="130" width="32" height="18" fill="#c8a35d"/>
+  <rect x="138" y="148" width="124" height="148" rx="8" fill="#1f1f1f" stroke="#c8a35d" stroke-width="2"/>
+  <rect x="158" y="182" width="84" height="76" fill="#101010" stroke="#e9d39a" stroke-width="1"/>
+  <text x="200" y="226" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="22" fill="#e9d39a">OUD</text>
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3" fill="#e9d39a">FRAGRANCES · SAMPLE</text>
+</svg>
+
