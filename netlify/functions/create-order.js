@@ -376,6 +376,14 @@ function supabaseHeaders(serviceKey, extra) {
   );
 }
 
+function sanitizeDiagnosticText(text, secretToRedact) {
+  let out = String(text || "");
+  if (secretToRedact) {
+    out = out.split(secretToRedact).join("[REDACTED]");
+  }
+  return out.slice(0, 2000);
+}
+
 exports.handler = async function (event) {
   if (event.httpMethod !== "POST") {
     return json(405, { error: "Method not allowed. Use POST." }, { Allow: "POST" });
@@ -446,8 +454,11 @@ exports.handler = async function (event) {
   }
   const idempotencyKey = idempotencyResult.key;
 
+  let diagnosticStage = "idempotency-lookup";
+
   try {
     // 1. Pre-check existing order by idempotency key so retries always succeed
+    diagnosticStage = "idempotency-lookup";
     const existingRes = await fetch(
       supabaseUrl +
         "/rest/v1/orders?select=id,order_ref,customer_name,customer_phone,customer_email,delivery_address,delivery_state,delivery_city,delivery_instructions,subtotal,delivery_fee,total,items,payment_method,payment_status,order_status&idempotency_key=eq." +
@@ -479,6 +490,7 @@ exports.handler = async function (event) {
 
     // 2. Database-backed per-email burst protection via RPC matching functional index
     //    (lower(customer_email), created_at desc); fails closed with 503 if query fails
+    diagnosticStage = "email-burst-limit-query";
     const burstCutoffIso = new Date(Date.now() - EMAIL_BURST_WINDOW_MS).toISOString();
     const burstRes = await fetch(
       supabaseUrl + "/rest/v1/rpc/count_recent_orders_by_email",
@@ -525,6 +537,7 @@ exports.handler = async function (event) {
     }
 
     // 3. Fetch authoritative product prices & availability from Supabase
+    diagnosticStage = "product-lookup";
     const inFilter = requestedItems.map((item) => '"' + item.id + '"').join(",");
     const productsRes = await fetch(
       supabaseUrl +
@@ -603,6 +616,7 @@ exports.handler = async function (event) {
     const orderRef = generateOrderRef();
 
     // 4. Create parent order + order_items atomically in a single PostgreSQL transaction
+    diagnosticStage = "atomic-order-rpc";
     const rpcRes = await fetch(supabaseUrl + "/rest/v1/rpc/create_whatsapp_order", {
       method: "POST",
       headers: supabaseHeaders(serviceKey, { "Content-Type": "application/json" }),
@@ -636,6 +650,7 @@ exports.handler = async function (event) {
       return json(502, { error: "Failed to record order." });
     }
 
+    diagnosticStage = "rpc-response-parsing";
     const rpcRows = await rpcRes.json();
     const orderRow = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
     if (!orderRow || !orderRow.order_ref) {
@@ -652,7 +667,26 @@ exports.handler = async function (event) {
 
     return json(201, formatOrderResponse(orderRow, false));
   } catch (err) {
-    console.error("[create-order] Unexpected error.", { message: err && err.message });
-    return json(500, { error: "Unexpected server error while creating order." });
+    const errorId = "ERR-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+    const errName = err && err.name ? String(err.name) : "Error";
+    const errMessage = sanitizeDiagnosticText(
+      err && err.message ? err.message : String(err || "Unknown error"),
+      serviceKey
+    );
+    const errStack = err && err.stack ? sanitizeDiagnosticText(err.stack, serviceKey) : undefined;
+
+    console.error("[create-order] Unexpected error.", {
+      error_id: errorId,
+      diagnostic_stage: diagnosticStage,
+      name: errName,
+      message: errMessage,
+      stack: errStack
+    });
+
+    return json(500, {
+      error: "Unexpected server error while creating order.",
+      diagnostic_stage: diagnosticStage,
+      error_id: errorId
+    });
   }
 };
