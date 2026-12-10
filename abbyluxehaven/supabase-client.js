@@ -33,17 +33,28 @@
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
 
+  function isJwtToken(token) {
+    const val = String(token || "").trim();
+    return Boolean(val) && val.indexOf("sb_") !== 0 && val.split(".").length === 3;
+  }
+
   function buildHeaders(useAuth, extra) {
     const { anonKey } = getConfig();
     const session = getStoredSession();
-    const token = useAuth && session && session.access_token ? session.access_token : anonKey;
-    return Object.assign(
-      {
-        apikey: anonKey,
-        Authorization: "Bearer " + token
-      },
-      extra || {}
-    );
+    const userToken = useAuth && session && session.access_token ? String(session.access_token).trim() : "";
+    const headers = {
+      apikey: anonKey
+    };
+
+    // Send Authorization only for an authenticated user JWT or a legacy anon JWT.
+    // Modern sb_publishable_... keys must only be sent in the apikey header.
+    if (userToken) {
+      headers.Authorization = "Bearer " + userToken;
+    } else if (isJwtToken(anonKey)) {
+      headers.Authorization = "Bearer " + anonKey;
+    }
+
+    return Object.assign(headers, extra || {});
   }
 
   async function request(path, options) {

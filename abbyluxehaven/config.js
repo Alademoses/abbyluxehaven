@@ -46,8 +46,8 @@ window.ABBY_CONFIG = {
   ],
 
   // STAGE 3 & 4 CONFIGURATION (Safe public keys only — never add secret keys here)
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://ilxskhnqewyjyqtumdwh.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_TdIvmrV7CjILW1C-t1b1tw_cZHmK1zI",
   SUPABASE_STORAGE_BUCKET: "product-images",
   ONLINE_PAYMENT_ENABLED: false,
   PAYMENT_PROVIDER: "paystack" // "paystack" or "flutterwave"

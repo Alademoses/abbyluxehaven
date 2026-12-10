@@ -366,14 +366,23 @@ function formatOrderResponse(orderRow, isReplay) {
   };
 }
 
+function isJwtToken(token) {
+  const val = String(token || "").trim();
+  return Boolean(val) && val.indexOf("sb_") !== 0 && val.split(".").length === 3;
+}
+
 function supabaseHeaders(serviceKey, extra) {
-  return Object.assign(
-    {
-      apikey: serviceKey,
-      Authorization: "Bearer " + serviceKey
-    },
-    extra || {}
-  );
+  const headers = {
+    apikey: serviceKey
+  };
+
+  // Legacy service_role keys (eyJ...) require Authorization: Bearer;
+  // modern sb_secret_... keys must only be sent in the apikey header.
+  if (isJwtToken(serviceKey)) {
+    headers.Authorization = "Bearer " + serviceKey;
+  }
+
+  return Object.assign(headers, extra || {});
 }
 
 function sanitizeDiagnosticText(text, secretToRedact) {
@@ -389,8 +398,11 @@ exports.handler = async function (event) {
     return json(405, { error: "Method not allowed. Use POST." }, { Allow: "POST" });
   }
 
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const supabaseUrl = (process.env.SUPABASE_URL || "")
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, "")
+    .replace(/\/+$/, "");
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 
   if (!supabaseUrl || !serviceKey) {
     console.error("[create-order] Missing server Supabase environment variables.");
