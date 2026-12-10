@@ -6,15 +6,15 @@
   const Store = window.AbbyStore;
   if (!Store) return;
 
-  const products = Store.getProducts();
+  let products = [];
+  let catalogState = "loading"; // "loading" | "ready" | "error"
   let activeCategory = "All";
   let searchQuery = "";
   let modalProductId = null;
   let modalQuantity = 1;
   let lastFocusedElement = null;
 
-  const initialCartState = Store.loadCart();
-  let cart = initialCartState.items;
+  let cart = Store.readRawCart();
 
   const grid = document.getElementById("product-grid");
   const filtersEl = document.getElementById("filters");
@@ -83,8 +83,71 @@
     return '<div class="product-visual">' + esc(product.symbol || "AL") + "</div>";
   }
 
+  function renderCategoryFilters() {
+    if (!filtersEl) return;
+    const esc = Store.escapeHtml;
+    const categories = Store.getCategories();
+
+    if (activeCategory !== "All" && categories.indexOf(activeCategory) === -1) {
+      activeCategory = "All";
+    }
+
+    const buttons = [
+      '<button class="filter' + (activeCategory === "All" ? " active" : "") + '" type="button" data-category="All">All products</button>'
+    ];
+
+    categories.forEach(function (categoryName) {
+      const isActive = activeCategory === categoryName ? " active" : "";
+      buttons.push(
+        '<button class="filter' + isActive + '" type="button" data-category="' + esc(categoryName) + '">' + esc(categoryName) + "</button>"
+      );
+    });
+
+    filtersEl.innerHTML = buttons.join("");
+  }
+
   function renderProducts() {
     const esc = Store.escapeHtml;
+
+    if (catalogState === "loading") {
+      if (resultsCountEl) {
+        resultsCountEl.textContent = "Loading collection...";
+      }
+      grid.innerHTML =
+        '<div class="empty-products catalog-state" role="status" aria-live="polite">' +
+        "<p><strong>Loading collection...</strong></p>" +
+        "<p>Fetching the latest pieces from ABBYLUXEHAVEN.</p>" +
+        "</div>";
+      return;
+    }
+
+    if (catalogState === "error") {
+      if (resultsCountEl) {
+        resultsCountEl.textContent = "Unable to load collection";
+      }
+      grid.innerHTML =
+        '<div class="empty-products catalog-state catalog-error" role="alert">' +
+        "<p><strong>Unable to load products right now.</strong></p>" +
+        "<p>Please check your internet connection and try again.</p>" +
+        '<button type="button" class="button button-gold" id="retry-catalog-btn">Try again</button>' +
+        "</div>";
+      return;
+    }
+
+    if (!products.length) {
+      if (resultsCountEl) {
+        resultsCountEl.textContent = "0 items currently available";
+      }
+      const waUrl = esc(Store.getWhatsAppUrl());
+      grid.innerHTML =
+        '<div class="empty-products catalog-state">' +
+        "<p><strong>No products are currently available.</strong></p>" +
+        "<p>Our live catalogue currently has no in-stock items listed. Please check back shortly or message us on WhatsApp.</p>" +
+        '<a class="button button-outline" href="' + waUrl + '" target="_blank" rel="noopener noreferrer">Chat on WhatsApp ↗</a>' +
+        "</div>";
+      return;
+    }
+
     const visible = getFilteredProducts();
 
     if (resultsCountEl) {
@@ -137,8 +200,48 @@
 
   function renderCart() {
     const esc = Store.escapeHtml;
-    const summary = Store.getCartSummary(cart);
     Store.updateAllCartCounters(cart);
+
+    if (catalogState === "loading") {
+      if (cartSubtotalEl) {
+        cartSubtotalEl.textContent = cart.length ? "Checking..." : Store.formatMoney(0);
+      }
+      if (proceedCheckoutLink) {
+        proceedCheckoutLink.classList.add("is-disabled");
+        proceedCheckoutLink.setAttribute("aria-disabled", "true");
+      }
+      cartItemsEl.innerHTML = !cart.length
+        ? '<div class="cart-empty">' +
+          "<p>Your bag is waiting for something lovely.</p>" +
+          '<a href="#shop" id="continue-shopping" class="continue-link">Explore the collection ↗</a>' +
+          "</div>"
+        : '<div class="cart-empty">' +
+          "<p>Loading your saved bag items...</p>" +
+          "</div>";
+      return;
+    }
+
+    if (catalogState === "error") {
+      if (cartSubtotalEl) {
+        cartSubtotalEl.textContent = cart.length ? "—" : Store.formatMoney(0);
+      }
+      if (proceedCheckoutLink) {
+        proceedCheckoutLink.classList.add("is-disabled");
+        proceedCheckoutLink.setAttribute("aria-disabled", "true");
+      }
+      cartItemsEl.innerHTML = !cart.length
+        ? '<div class="cart-empty">' +
+          "<p>Your bag is waiting for something lovely.</p>" +
+          '<a href="#shop" id="continue-shopping" class="continue-link">Explore the collection ↗</a>' +
+          "</div>"
+        : '<div class="cart-empty">' +
+          "<p>Your saved items are safe, but we could not verify live prices right now.</p>" +
+          '<button type="button" class="button button-outline" id="retry-cart-catalog-btn">Try again</button>' +
+          "</div>";
+      return;
+    }
+
+    const summary = Store.getCartSummary(cart);
 
     if (cartSubtotalEl) {
       cartSubtotalEl.textContent = Store.formatMoney(summary.subtotal);
@@ -312,8 +415,13 @@
     });
   }
 
-  // Event Listeners: Product Grid (Add to Cart, Open Details Modal, Reset Filters)
+  // Event Listeners: Product Grid (Add to Cart, Open Details Modal, Reset Filters, Retry)
   grid.addEventListener("click", function (event) {
+    if (event.target.closest("#retry-catalog-btn")) {
+      initCatalog(true);
+      return;
+    }
+
     const addBtn = event.target.closest("[data-add]");
     if (addBtn) {
       addToCart(addBtn.dataset.add, 1);
@@ -370,6 +478,11 @@
 
   // Event Listeners: Cart Drawer
   cartItemsEl.addEventListener("click", function (event) {
+    if (event.target.closest("#retry-cart-catalog-btn")) {
+      initCatalog(true);
+      return;
+    }
+
     const qtyBtn = event.target.closest("[data-qty]");
     if (qtyBtn) {
       cart = Store.changeCartItemQty(qtyBtn.dataset.qty, Number(qtyBtn.dataset.delta));
@@ -396,6 +509,15 @@
 
   if (proceedCheckoutLink) {
     proceedCheckoutLink.addEventListener("click", function (event) {
+      if (catalogState !== "ready") {
+        event.preventDefault();
+        Store.showToast(
+          catalogState === "error"
+            ? "Unable to verify items right now. Please try again."
+            : "Loading your bag items. Please wait a moment."
+        );
+        return;
+      }
       if (!Store.getCartSummary(cart).items.length) {
         event.preventDefault();
         Store.showToast("Your bag is empty. Add an item first.");
@@ -421,12 +543,34 @@
     }
   });
 
+  async function initCatalog(force) {
+    catalogState = "loading";
+    renderProducts();
+    renderCart();
+
+    try {
+      await Store.loadCatalog({ force: Boolean(force) });
+      products = Store.getProducts();
+      catalogState = "ready";
+      renderCategoryFilters();
+
+      const cartState = Store.loadCart();
+      cart = cartState.items;
+      renderProducts();
+      renderCart();
+
+      if (cartState.cleaned) {
+        Store.showToast("Updated your bag to match current items.");
+      }
+    } catch {
+      products = [];
+      catalogState = "error";
+      renderProducts();
+      renderCart();
+    }
+  }
+
   // Initialize storefront
   Store.initSharedChrome();
-  renderProducts();
-  renderCart();
-
-  if (initialCartState.cleaned) {
-    Store.showToast("Updated your bag to match current items.");
-  }
+  initCatalog(false);
 })();

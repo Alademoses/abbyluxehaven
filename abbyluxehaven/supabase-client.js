@@ -193,7 +193,7 @@
 
   async function fetchProducts(includeOutOfStock) {
     const filter = includeOutOfStock ? "" : "&in_stock=eq.true";
-    return request("/rest/v1/products?select=*&order=created_at.desc" + filter);
+    return request("/rest/v1/products?select=*&order=created_at.desc,name.asc" + filter);
   }
 
   async function createProduct(payload) {

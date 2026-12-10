@@ -7,8 +7,8 @@
   const Config = window.ABBY_CONFIG || {};
   if (!Store) return;
 
-  const initialCartState = Store.loadCart();
-  let cart = initialCartState.items;
+  let cart = Store.readRawCart();
+  let catalogState = "loading"; // "loading" | "ready" | "error"
 
   const checkoutEmptyEl = document.getElementById("checkout-empty");
   const checkoutLayoutEl = document.getElementById("checkout-layout");
@@ -110,8 +110,58 @@
   function renderOrderSummary() {
     const esc = Store.escapeHtml;
     const selectedState = stateSelect ? stateSelect.value : "";
-    const summary = Store.getCartSummary(cart, selectedState);
     Store.updateAllCartCounters(cart);
+
+    if (!cart.length) {
+      resetSubmissionState();
+      if (checkoutEmptyEl) checkoutEmptyEl.hidden = false;
+      if (checkoutLayoutEl) checkoutLayoutEl.hidden = true;
+      return;
+    }
+
+    if (catalogState === "loading") {
+      if (checkoutEmptyEl) checkoutEmptyEl.hidden = true;
+      if (checkoutLayoutEl) checkoutLayoutEl.hidden = false;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Verifying items...";
+      }
+      summaryItemsEl.innerHTML =
+        '<div class="summary-state" role="status" aria-live="polite">' +
+        "<p>Verifying current product prices and availability...</p>" +
+        "</div>";
+      summarySubtotalEl.textContent = "Checking...";
+      summaryDeliveryEl.textContent = "Checking...";
+      summaryDeliveryNoteEl.hidden = true;
+      summaryTotalEl.textContent = "Checking...";
+      return;
+    }
+
+    if (catalogState === "error") {
+      if (checkoutEmptyEl) checkoutEmptyEl.hidden = true;
+      if (checkoutLayoutEl) checkoutLayoutEl.hidden = false;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Send Order via WhatsApp ↗";
+      }
+      summaryItemsEl.innerHTML =
+        '<div class="summary-state summary-state-error" role="alert">' +
+        "<p>Unable to verify live product prices right now. Your saved bag is intact.</p>" +
+        '<button type="button" class="button button-outline" id="retry-checkout-catalog-btn">Retry</button>' +
+        "</div>";
+      summarySubtotalEl.textContent = "—";
+      summaryDeliveryEl.textContent = "—";
+      summaryDeliveryNoteEl.hidden = true;
+      summaryTotalEl.textContent = "—";
+      return;
+    }
+
+    if (submitBtn && !isSubmitting) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Send Order via WhatsApp ↗";
+    }
+
+    const summary = Store.getCartSummary(cart, selectedState);
 
     if (!summary.items.length) {
       resetSubmissionState();
@@ -331,7 +381,11 @@
 
   if (summaryItemsEl) {
     summaryItemsEl.addEventListener("click", function (event) {
-      if (isSubmitting) return;
+      if (event.target.closest("#retry-checkout-catalog-btn")) {
+        initCheckoutCatalog(true);
+        return;
+      }
+      if (isSubmitting || catalogState !== "ready") return;
 
       const qtyBtn = event.target.closest("[data-qty]");
       if (qtyBtn) {
@@ -355,6 +409,12 @@
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
       if (isSubmitting) return;
+
+      if (catalogState !== "ready") {
+        setCheckoutStatus("error", "Please verify your bag items from the catalogue before placing your order.");
+        Store.showToast("Please verify your bag items first.");
+        return;
+      }
 
       const localSummary = Store.getCartSummary(cart, stateSelect ? stateSelect.value : "");
       if (!localSummary.items.length) {
@@ -484,11 +544,39 @@
     });
   }
 
+  async function initCheckoutCatalog(force) {
+    cart = Store.readRawCart();
+    if (!cart.length) {
+      catalogState = "ready";
+      renderOrderSummary();
+      return;
+    }
+
+    catalogState = "loading";
+    setCheckoutStatus("", "");
+    renderOrderSummary();
+
+    try {
+      await Store.loadCatalog({ force: Boolean(force) });
+      catalogState = "ready";
+      const cartState = Store.loadCart();
+      cart = cartState.items;
+      renderOrderSummary();
+
+      if (cartState.cleaned) {
+        Store.showToast("Updated your bag to match current items.");
+      }
+    } catch {
+      catalogState = "error";
+      renderOrderSummary();
+      setCheckoutStatus(
+        "error",
+        "Unable to verify current product prices from our catalogue. Your saved bag is safe — please retry."
+      );
+    }
+  }
+
   Store.initSharedChrome();
   populateStates();
-  renderOrderSummary();
-
-  if (initialCartState.cleaned) {
-    Store.showToast("Updated your bag to match current items.");
-  }
+  initCheckoutCatalog(false);
 })();

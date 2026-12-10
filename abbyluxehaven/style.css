@@ -717,6 +717,14 @@ img {
   margin-top: 12px;
 }
 
+.catalog-state {
+  padding: 52px 24px;
+}
+
+.catalog-error {
+  border-color: #d7c7a4;
+}
+
 /* Brand Story, Contact & Footer (Preserved)
    -------------------------------------------------------------------------- */
 .brand-story {
@@ -969,6 +977,10 @@ footer small {
   padding: 45px 10px;
   color: #777;
   font-size: 13px;
+}
+
+.cart-empty .button {
+  margin-top: 14px;
 }
 
 .continue-link {
@@ -1331,6 +1343,30 @@ footer small {
 .summary-items {
   display: flex;
   flex-direction: column;
+}
+
+.summary-state {
+  padding: 22px 16px;
+  text-align: center;
+  background: var(--white);
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.summary-state p {
+  margin: 0;
+}
+
+.summary-state-error {
+  border-color: #d7c7a4;
+  color: var(--ink);
+}
+
+.summary-state .button {
+  margin-top: 12px;
 }
 
 .summary-item-row {
