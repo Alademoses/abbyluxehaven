@@ -1,5 +1,5 @@
 // =============================================================================
-// ABBYLUXEHAVEN — CHECKOUT PAGE, VALIDATION & WHATSAPP ORDER GENERATION
+// ABBYLUXEHAVEN — CHECKOUT PAGE, SERVER ORDER SAVE & WHATSAPP HANDOFF
 // =============================================================================
 
 (function () {
@@ -22,6 +22,8 @@
   const cityInput = document.getElementById("delivery-city");
   const notesInput = document.getElementById("delivery-notes");
 
+  const submitBtn = document.getElementById("place-whatsapp-order");
+  const statusBox = document.getElementById("checkout-status");
   const summaryItemsEl = document.getElementById("summary-items");
   const summarySubtotalEl = document.getElementById("summary-subtotal");
   const summaryDeliveryEl = document.getElementById("summary-delivery");
@@ -30,11 +32,24 @@
 
   const onlinePayBtn = document.getElementById("checkout-online-pay");
   const previewBox = document.getElementById("whatsapp-preview-box");
+  const previewOrderRefEl = document.getElementById("whatsapp-order-ref");
   const previewPre = document.getElementById("whatsapp-message-preview");
   const directWhatsappLink = document.getElementById("whatsapp-direct-link");
   const copyMessageBtn = document.getElementById("copy-whatsapp-message");
 
   let lastGeneratedMessage = "";
+  let currentIdempotencyKey = "";
+  let isSubmitting = false;
+
+  function generateIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    const timePart = Date.now().toString(36);
+    const randA = Math.random().toString(36).slice(2, 10);
+    const randB = Math.random().toString(36).slice(2, 10);
+    return ("alh-" + timePart + "-" + randA + randB).slice(0, 64);
+  }
 
   function populateStates() {
     if (!stateSelect) return;
@@ -47,9 +62,49 @@
     });
   }
 
+  function setCheckoutStatus(type, message) {
+    if (!statusBox) return;
+    if (!message) {
+      statusBox.hidden = true;
+      statusBox.textContent = "";
+      statusBox.classList.remove("is-error", "is-success");
+      return;
+    }
+    statusBox.textContent = message;
+    statusBox.classList.remove("is-error", "is-success");
+    statusBox.classList.add(type === "success" ? "is-success" : "is-error");
+    statusBox.hidden = false;
+  }
+
   function hideWhatsAppPreview() {
     lastGeneratedMessage = "";
     if (previewBox) previewBox.hidden = true;
+    if (previewOrderRefEl) {
+      previewOrderRefEl.hidden = true;
+      previewOrderRefEl.textContent = "";
+    }
+  }
+
+  function resetSubmissionState() {
+    currentIdempotencyKey = "";
+    hideWhatsAppPreview();
+    setCheckoutStatus("", "");
+  }
+
+  function applyTotalsToSummary(subtotal, deliveryFee, total) {
+    summarySubtotalEl.textContent = Store.formatMoney(subtotal);
+
+    if (deliveryFee > 0) {
+      summaryDeliveryEl.textContent = Store.formatMoney(deliveryFee);
+      summaryDeliveryNoteEl.textContent = "";
+      summaryDeliveryNoteEl.hidden = true;
+    } else {
+      summaryDeliveryEl.textContent = Store.formatMoney(0) + " (Confirmed at dispatch)";
+      summaryDeliveryNoteEl.textContent = Config.DELIVERY_FEE_NOTE || "Delivery fee will be confirmed before dispatch.";
+      summaryDeliveryNoteEl.hidden = false;
+    }
+
+    summaryTotalEl.textContent = Store.formatMoney(total);
   }
 
   function renderOrderSummary() {
@@ -59,7 +114,7 @@
     Store.updateAllCartCounters(cart);
 
     if (!summary.items.length) {
-      hideWhatsAppPreview();
+      resetSubmissionState();
       if (checkoutEmptyEl) checkoutEmptyEl.hidden = false;
       if (checkoutLayoutEl) checkoutLayoutEl.hidden = true;
       return;
@@ -88,20 +143,7 @@
     }).join("");
 
     Store.bindImageFallbacks(summaryItemsEl);
-
-    summarySubtotalEl.textContent = Store.formatMoney(summary.subtotal);
-
-    if (summary.deliveryFee > 0) {
-      summaryDeliveryEl.textContent = Store.formatMoney(summary.deliveryFee);
-      summaryDeliveryNoteEl.textContent = "";
-      summaryDeliveryNoteEl.hidden = true;
-    } else {
-      summaryDeliveryEl.textContent = Store.formatMoney(0) + " (Confirmed at dispatch)";
-      summaryDeliveryNoteEl.textContent = Config.DELIVERY_FEE_NOTE || "Delivery fee will be confirmed before dispatch.";
-      summaryDeliveryNoteEl.hidden = false;
-    }
-
-    summaryTotalEl.textContent = Store.formatMoney(summary.total);
+    applyTotalsToSummary(summary.subtotal, summary.deliveryFee, summary.total);
   }
 
   function setFieldError(inputEl, errorId, message) {
@@ -207,7 +249,54 @@
     return allValid;
   }
 
-  // Live validation feedback on input/change
+  async function saveOrderToBackend(customer, requestItems, idempotencyKey) {
+    let response;
+    try {
+      response = await fetch("/.netlify/functions/create-order", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey
+        },
+        body: JSON.stringify({
+          customer: customer,
+          items: requestItems,
+          idempotencyKey: idempotencyKey,
+          website: ""
+        })
+      });
+    } catch {
+      const netErr = new Error("Unable to reach the order server. Please check your internet connection and try again.");
+      netErr.isNetwork = true;
+      throw netErr;
+    }
+
+    const payload = await response.json().catch(function () {
+      return null;
+    });
+
+    if (
+      !response.ok ||
+      !payload ||
+      typeof payload.order_ref !== "string" ||
+      !payload.order_ref ||
+      !Array.isArray(payload.items) ||
+      !Number.isFinite(Number(payload.subtotal)) ||
+      !Number.isFinite(Number(payload.delivery_fee)) ||
+      !Number.isFinite(Number(payload.total))
+    ) {
+      const err = new Error(
+        (payload && payload.error) ||
+        "We could not save your order right now. Please try again."
+      );
+      err.status = response.status;
+      throw err;
+    }
+
+    return payload;
+  }
+
+  // Live validation feedback & idempotency reset when customer/delivery fields change
   [
     ["name", nameInput, "input"],
     ["phone", phoneInput, "input"],
@@ -221,7 +310,7 @@
     const evt = entry[2];
     if (!el) return;
     el.addEventListener(evt, function () {
-      hideWhatsAppPreview();
+      resetSubmissionState();
       if (el.getAttribute("aria-invalid") === "true" || key === "state") {
         validateField(key);
       }
@@ -237,15 +326,17 @@
   });
 
   if (notesInput) {
-    notesInput.addEventListener("input", hideWhatsAppPreview);
+    notesInput.addEventListener("input", resetSubmissionState);
   }
 
   if (summaryItemsEl) {
     summaryItemsEl.addEventListener("click", function (event) {
+      if (isSubmitting) return;
+
       const qtyBtn = event.target.closest("[data-qty]");
       if (qtyBtn) {
         cart = Store.changeCartItemQty(qtyBtn.dataset.qty, Number(qtyBtn.dataset.delta));
-        hideWhatsAppPreview();
+        resetSubmissionState();
         renderOrderSummary();
         return;
       }
@@ -253,7 +344,7 @@
       const removeBtn = event.target.closest("[data-remove]");
       if (removeBtn) {
         cart = Store.removeCartItem(removeBtn.dataset.remove);
-        hideWhatsAppPreview();
+        resetSubmissionState();
         renderOrderSummary();
         Store.showToast("Item removed from bag");
       }
@@ -261,17 +352,19 @@
   }
 
   if (form) {
-    form.addEventListener("submit", function (event) {
+    form.addEventListener("submit", async function (event) {
       event.preventDefault();
+      if (isSubmitting) return;
 
-      const summary = Store.getCartSummary(cart, stateSelect ? stateSelect.value : "");
-      if (!summary.items.length) {
+      const localSummary = Store.getCartSummary(cart, stateSelect ? stateSelect.value : "");
+      if (!localSummary.items.length) {
         Store.showToast("Your bag is empty.");
         renderOrderSummary();
         return;
       }
 
       if (!validateForm()) {
+        setCheckoutStatus("error", "Please complete the highlighted delivery details.");
         Store.showToast("Please complete the highlighted delivery details.");
         return;
       }
@@ -286,20 +379,87 @@
         instructions: notesInput ? notesInput.value.trim() : ""
       };
 
-      const message = Store.buildWhatsAppOrderMessage(customer, summary);
-      if (!message) return;
+      const requestItems = localSummary.items.map(function (item) {
+        return { id: item.id, qty: item.qty };
+      });
 
-      const whatsappUrl = Store.getWhatsAppUrl(message);
-      lastGeneratedMessage = message;
-
-      if (previewBox && previewPre && directWhatsappLink) {
-        previewPre.textContent = message;
-        directWhatsappLink.setAttribute("href", whatsappUrl);
-        previewBox.hidden = false;
+      if (!currentIdempotencyKey) {
+        currentIdempotencyKey = generateIdempotencyKey();
       }
 
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-      Store.showToast("WhatsApp order message prepared.");
+      isSubmitting = true;
+      setCheckoutStatus("", "");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving order...";
+      }
+
+      try {
+        const data = await saveOrderToBackend(customer, requestItems, currentIdempotencyKey);
+
+        const verifiedSummary = {
+          items: data.items,
+          subtotal: Number(data.subtotal),
+          deliveryFee: Number(data.delivery_fee),
+          total: Number(data.total)
+        };
+
+        applyTotalsToSummary(
+          verifiedSummary.subtotal,
+          verifiedSummary.deliveryFee,
+          verifiedSummary.total
+        );
+
+        const message = Store.buildWhatsAppOrderMessage(customer, verifiedSummary, data.order_ref);
+        if (!message) {
+          throw new Error("Could not format WhatsApp order message.");
+        }
+
+        const whatsappUrl = Store.getWhatsAppUrl(message);
+        lastGeneratedMessage = message;
+
+        if (previewOrderRefEl) {
+          previewOrderRefEl.textContent = "Order Reference: " + data.order_ref;
+          previewOrderRefEl.hidden = false;
+        }
+        if (previewBox && previewPre && directWhatsappLink) {
+          previewPre.textContent = message;
+          directWhatsappLink.setAttribute("href", whatsappUrl);
+          previewBox.hidden = false;
+        }
+
+        const popup = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+        if (!popup || popup.closed) {
+          setCheckoutStatus(
+            "success",
+            "Order " + data.order_ref + " has been saved. If WhatsApp did not open automatically, click 'Open WhatsApp ↗' in the Order Summary panel."
+          );
+          Store.showToast("Order " + data.order_ref + " saved. Use Open WhatsApp ↗ if needed.");
+          if (directWhatsappLink) {
+            directWhatsappLink.focus();
+          }
+        } else {
+          setCheckoutStatus(
+            "success",
+            "Order " + data.order_ref + " has been saved. Send the pre-filled message in WhatsApp to confirm dispatch."
+          );
+          Store.showToast("Order " + data.order_ref + " saved.");
+        }
+      } catch (err) {
+        if (err && err.status === 409) {
+          currentIdempotencyKey = "";
+        }
+        hideWhatsAppPreview();
+        const message = (err && err.message) || "We could not save your order. Please try again.";
+        setCheckoutStatus("error", message);
+        Store.showToast(message);
+      } finally {
+        isSubmitting = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Send Order via WhatsApp ↗";
+        }
+      }
     });
   }
 
@@ -320,7 +480,7 @@
 
   if (onlinePayBtn) {
     onlinePayBtn.addEventListener("click", function () {
-      Store.showToast("Online payment integration will be enabled in a later stage. Please use WhatsApp ordering.");
+      Store.showToast("Online payment integration is currently disabled. Please use WhatsApp ordering.");
     });
   }
 
@@ -332,4 +492,3 @@
     Store.showToast("Updated your bag to match current items.");
   }
 })();
-

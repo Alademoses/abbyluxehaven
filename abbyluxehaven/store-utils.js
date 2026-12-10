@@ -366,7 +366,7 @@
     };
   }
 
-  function buildWhatsAppOrderMessage(customer, summary) {
+  function buildWhatsAppOrderMessage(customer, summary, orderRef) {
     if (!summary || !summary.items || !summary.items.length) return null;
 
     const lines = summary.items.map(function (item) {
@@ -378,7 +378,14 @@
       : formatMoney(0) + " (To be confirmed before dispatch)";
 
     const parts = [
-      "Hello " + (getConfig().STORE_NAME || "ABBYLUXEHAVEN") + "! I would like to place an order:",
+      "Hello " + (getConfig().STORE_NAME || "ABBYLUXEHAVEN") + "! I would like to place an order:"
+    ];
+
+    if (orderRef) {
+      parts.push("", "*ORDER REFERENCE*: " + orderRef);
+    }
+
+    parts.push(
       "",
       "*ORDER ITEMS*",
       lines.join("\n"),
@@ -394,7 +401,7 @@
       "Email Address: " + customer.email,
       "Delivery Address: " + customer.address,
       "City / State: " + customer.city + ", " + customer.state
-    ];
+    );
 
     if (customer.instructions) {
       parts.push("Delivery Instructions: " + customer.instructions);

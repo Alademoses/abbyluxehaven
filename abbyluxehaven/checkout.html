@@ -106,8 +106,10 @@
 
           <div class="checkout-security-note">
             <strong>No card details collected here.</strong>
-            <span>Your order is sent directly to our WhatsApp order desk so we can confirm availability, delivery fee, and approved payment instructions.</span>
+            <span>Your order is saved securely and sent to our WhatsApp order desk so we can confirm availability, delivery fee, and approved payment instructions.</span>
           </div>
+
+          <div id="checkout-status" class="checkout-status" role="status" aria-live="polite" hidden></div>
 
           <div class="checkout-submit-group">
             <button id="place-whatsapp-order" type="submit" class="button button-gold full-width">
@@ -146,6 +148,7 @@
           <div id="whatsapp-preview-box" class="whatsapp-preview-box" hidden>
             <p class="eyebrow">WHATSAPP MESSAGE READY</p>
             <h3>Confirm in WhatsApp</h3>
+            <p id="whatsapp-order-ref" class="whatsapp-order-ref" hidden></p>
             <p class="preview-help">If WhatsApp did not open automatically, use the button below or copy your order message.</p>
             <pre id="whatsapp-message-preview" class="whatsapp-message-preview"></pre>
             <div class="preview-actions">
