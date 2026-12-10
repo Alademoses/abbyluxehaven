@@ -87,11 +87,26 @@
   }
 
   async function signIn(email, password) {
+    const cleanEmail = String(email || "").trim();
+    const rawPassword = String(password == null ? "" : password);
+    if (!cleanEmail || !rawPassword) {
+      throw new Error("Email and password are required.");
+    }
     const data = await request("/auth/v1/token?grant_type=password", {
       method: "POST",
       headers: buildHeaders(false, { "Content-Type": "application/json" }),
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email: cleanEmail, password: rawPassword })
     });
+    if (
+      !data ||
+      typeof data.access_token !== "string" ||
+      !data.access_token.trim() ||
+      !data.user ||
+      !data.user.id
+    ) {
+      saveSession(null);
+      throw new Error("Invalid authentication response from server.");
+    }
     saveSession(data);
     return data;
   }
@@ -158,6 +173,74 @@
       { headers: buildHeaders(true) }
     );
     return Array.isArray(rows) && rows.length > 0;
+  }
+
+  async function signInAdmin(email, password) {
+    const authData = await signIn(email, password);
+    const userId = authData.user.id;
+    let allowed = false;
+
+    try {
+      allowed = await isAdminUser(userId);
+    } catch (err) {
+      await signOut().catch(function () {});
+      throw err;
+    }
+
+    if (!allowed) {
+      await signOut().catch(function () {});
+      const err = new Error("This account is not authorised for admin access.");
+      err.status = 403;
+      err.isNotAdmin = true;
+      throw err;
+    }
+
+    return {
+      session: authData,
+      user: authData.user
+    };
+  }
+
+  async function verifyAdminSession() {
+    if (!isConfigured()) {
+      return {
+        authenticated: false,
+        isAdmin: false,
+        user: null,
+        error: "Supabase is not configured in config.js."
+      };
+    }
+
+    const session = getStoredSession();
+    if (!session || !session.access_token) {
+      return { authenticated: false, isAdmin: false, user: null };
+    }
+
+    const user = await getCurrentUser();
+    if (!user || !user.id) {
+      saveSession(null);
+      return { authenticated: false, isAdmin: false, user: null };
+    }
+
+    try {
+      const allowed = await isAdminUser(user.id);
+      if (!allowed) {
+        await signOut().catch(function () {});
+        return {
+          authenticated: false,
+          isAdmin: false,
+          user: null,
+          error: "This account is not authorised for admin access."
+        };
+      }
+      return { authenticated: true, isAdmin: true, user: user };
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        await signOut().catch(function () {});
+        return { authenticated: false, isAdmin: false, user: null };
+      }
+      throw err;
+    }
   }
 
   async function fetchCategories() {
@@ -288,9 +371,11 @@
     isConfigured,
     getStoredSession,
     signIn,
+    signInAdmin,
     signOut,
     getCurrentUser,
     isAdminUser,
+    verifyAdminSession,
     fetchCategories,
     createCategory,
     deleteCategory,

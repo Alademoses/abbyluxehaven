@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin Access | ABBYLUXEHAVEN</title>
+  <meta name="description" content="Secure administrator access for ABBYLUXEHAVEN.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">ABBYLUXEHAVEN ADMIN · Authorised store administrators only</div>
+
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="ABBYLUXEHAVEN storefront">
+      <span class="brand-mark">A<span class="gold-swoosh">〜</span>L</span>
+      <span class="brand-name">ABBYLUXEHAVEN<small>WHERE STYLE MEETS ELEGANCE</small></span>
+    </a>
+
+    <nav id="site-nav" aria-label="Admin navigation">
+      <a href="index.html">Storefront</a>
+      <a href="checkout.html">Checkout</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="button button-outline admin-header-signout" id="header-sign-out" type="button" hidden>
+        Sign out
+      </button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="site-nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="admin-page">
+    <section id="admin-auth-checking" class="admin-auth-wrap" role="status" aria-live="polite">
+      <div class="admin-login-card admin-checking-card">
+        <p class="eyebrow">SECURITY CHECK</p>
+        <h1>Verifying <em>session.</em></h1>
+        <p class="admin-login-subtitle">Checking administrator authorisation with Supabase before loading dashboard access.</p>
+      </div>
+    </section>
+
+    <section id="admin-login-section" class="admin-auth-wrap" hidden>
+      <div class="admin-login-card">
+        <p class="eyebrow">RESTRICTED ACCESS</p>
+        <h1>Admin <em>sign in.</em></h1>
+        <p class="admin-login-subtitle">Sign in with an authorised ABBYLUXEHAVEN administrator account.</p>
+
+        <form id="admin-login-form" novalidate>
+          <div class="form-field">
+            <label for="admin-email">Administrator email</label>
+            <input
+              id="admin-email"
+              name="email"
+              type="email"
+              autocomplete="username"
+              placeholder="admin@example.com"
+              required
+            >
+            <span class="field-error" id="admin-error-email" role="alert"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="admin-password">Password</label>
+            <div class="admin-password-wrap">
+              <input
+                id="admin-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              >
+              <button
+                type="button"
+                id="toggle-admin-password"
+                class="admin-password-toggle"
+                aria-label="Show password"
+                aria-pressed="false"
+              >Show</button>
+            </div>
+            <span class="field-error" id="admin-error-password" role="alert"></span>
+          </div>
+
+          <div id="admin-login-status" class="checkout-status" role="alert" aria-live="assertive" hidden></div>
+
+          <button id="admin-login-submit" type="submit" class="button button-gold full-width">
+            Sign in to Dashboard ↗
+          </button>
+        </form>
+
+        <div class="admin-security-note">
+          <strong>Authorised administrators only.</strong>
+          <span>Access is verified against Supabase Authentication and the database administrator allowlist. Public registration is disabled.</span>
+        </div>
+
+        <a class="admin-back-link" href="index.html">← Return to storefront</a>
+      </div>
+    </section>
+
+    <section id="admin-dashboard-shell" class="admin-shell" hidden>
+      <div class="admin-shell-hero">
+        <div class="admin-shell-hero-inner">
+          <div>
+            <p class="eyebrow">VERIFIED ADMINISTRATOR SESSION</p>
+            <h1>Store <em>dashboard.</em></h1>
+            <p class="admin-session-meta">
+              Signed in as <strong id="admin-user-email"></strong>
+            </p>
+          </div>
+          <div class="admin-shell-actions">
+            <a class="button button-outline" href="index.html">View storefront ↗</a>
+            <button id="admin-sign-out" type="button" class="button button-dark">Sign out</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-shell-body">
+        <div class="admin-tabs" role="tablist" aria-label="Dashboard sections">
+          <button type="button" class="filter active" role="tab" aria-selected="true" data-admin-tab="overview">Overview</button>
+          <button type="button" class="filter" role="tab" aria-selected="false" data-admin-tab="products">Products</button>
+          <button type="button" class="filter" role="tab" aria-selected="false" data-admin-tab="categories">Categories</button>
+          <button type="button" class="filter" role="tab" aria-selected="false" data-admin-tab="orders">Orders</button>
+        </div>
+
+        <div id="admin-panel-overview" class="admin-panel" role="tabpanel">
+          <div class="admin-card">
+            <p class="eyebrow">STAGE 1 · AUTHENTICATION ACTIVE</p>
+            <h2>Administrator access verified</h2>
+            <p>Your session has been authenticated by Supabase Auth and confirmed against the <code>admin_users</code> allowlist. Database mutations and order views remain protected by Row Level Security.</p>
+          </div>
+
+          <div class="admin-stage-grid">
+            <article class="admin-stage-card">
+              <p class="eyebrow">PRODUCTS &amp; IMAGES</p>
+              <h3>Catalogue management</h3>
+              <p>Add, edit, stock-toggle, and upload product photos to the <code>product-images</code> bucket in the next stage.</p>
+              <span class="admin-stage-badge">Next stage</span>
+            </article>
+
+            <article class="admin-stage-card">
+              <p class="eyebrow">CATEGORIES</p>
+              <h3>Category management</h3>
+              <p>Manage and sort storefront categories synced with Supabase <code>categories</code> in the next stage.</p>
+              <span class="admin-stage-badge">Next stage</span>
+            </article>
+
+            <article class="admin-stage-card">
+              <p class="eyebrow">ORDERS &amp; STATS</p>
+              <h3>Order management</h3>
+              <p>Review customer WhatsApp orders and update <code>order_status</code> safely in an upcoming stage.</p>
+              <span class="admin-stage-badge">Upcoming stage</span>
+            </article>
+          </div>
+        </div>
+
+        <div id="admin-panel-products" class="admin-panel" role="tabpanel" hidden>
+          <div class="admin-card">
+            <p class="eyebrow">STAGE 2 MODULE</p>
+            <h2>Product management</h2>
+            <p>Product creation, editing, deletion, and image upload controls will be enabled here in Stage 2.</p>
+          </div>
+        </div>
+
+        <div id="admin-panel-categories" class="admin-panel" role="tabpanel" hidden>
+          <div class="admin-card">
+            <p class="eyebrow">STAGE 2 MODULE</p>
+            <h2>Category management</h2>
+            <p>Category creation and removal controls will be enabled here in Stage 2.</p>
+          </div>
+        </div>
+
+        <div id="admin-panel-orders" class="admin-panel" role="tabpanel" hidden>
+          <div class="admin-card">
+            <p class="eyebrow">STAGE 3 MODULE</p>
+            <h2>Order management &amp; statistics</h2>
+            <p>Order listing, line-item inspection, status updates, and store totals will be enabled here in a later stage.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="footer-brand" href="index.html">ABBYLUXEHAVEN</a>
+    <span>ADMIN ACCESS · PROTECTED BY SUPABASE AUTH &amp; RLS</span>
+    <small>© <span id="year"></span> ABBYLUXEHAVEN. All rights reserved.</small>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="store-utils.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

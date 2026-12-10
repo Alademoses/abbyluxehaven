@@ -1495,10 +1495,241 @@ footer small {
   transform: translate(-50%, 0);
 }
 
+/* Admin Authentication & Dashboard Shell
+   -------------------------------------------------------------------------- */
+.admin-page {
+  min-height: calc(100vh - 180px);
+  background: var(--cream);
+}
+
+.admin-header-signout {
+  min-height: 36px;
+  padding: 8px 14px;
+  font-size: 11px;
+}
+
+.admin-header-signout[hidden],
+.admin-auth-wrap[hidden],
+.admin-shell[hidden],
+.admin-panel[hidden] {
+  display: none;
+}
+
+.admin-auth-wrap {
+  padding: 58px 6% 78px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.admin-login-card {
+  width: 100%;
+  max-width: 470px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: 36px 32px;
+}
+
+.admin-checking-card {
+  text-align: center;
+}
+
+.admin-login-card h1 {
+  font: clamp(32px, 4.5vw, 44px) / 1.08 Georgia, serif;
+  letter-spacing: -1.2px;
+  margin: 0 0 12px;
+}
+
+.admin-login-card h1 em,
+.admin-shell-hero h1 em {
+  color: #ad843b;
+  font-weight: normal;
+}
+
+.admin-login-subtitle {
+  margin: 0 0 24px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #68645c;
+}
+
+#admin-login-form .form-field {
+  margin-bottom: 14px;
+}
+
+.admin-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.admin-password-wrap input {
+  padding-right: 68px;
+}
+
+.admin-password-toggle {
+  position: absolute;
+  right: 8px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 11px;
+  padding: 5px 10px;
+  height: 28px;
+}
+
+.admin-password-toggle:hover {
+  border-color: var(--black);
+}
+
+.admin-security-note {
+  margin-top: 20px;
+  padding: 14px 16px;
+  background: var(--cream);
+  border-left: 2px solid var(--gold);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #5e5950;
+}
+
+.admin-security-note strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.admin-back-link {
+  display: inline-block;
+  margin-top: 18px;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  color: var(--gold-dark);
+}
+
+.admin-back-link:hover {
+  color: var(--black);
+}
+
+.admin-shell {
+  background: var(--white);
+}
+
+.admin-shell-hero {
+  background: var(--cream);
+  padding: 40px 8% 34px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-shell-hero-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.admin-shell-hero h1 {
+  font: clamp(32px, 4.5vw, 48px) / 1.06 Georgia, serif;
+  letter-spacing: -1.4px;
+  margin: 0 0 10px;
+}
+
+.admin-session-meta {
+  margin: 0;
+  font-size: 13px;
+  color: #68645c;
+}
+
+.admin-shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-shell-body {
+  padding: 36px 8% 72px;
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+.admin-card {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  padding: 28px;
+  margin-bottom: 24px;
+}
+
+.admin-card h2 {
+  font: 24px Georgia, serif;
+  margin: 0 0 10px;
+}
+
+.admin-card p:not(.eyebrow) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #5e5950;
+  max-width: 680px;
+}
+
+.admin-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.admin-stage-card {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-stage-card .eyebrow {
+  margin-bottom: 4px;
+}
+
+.admin-stage-card h3 {
+  font: 19px Georgia, serif;
+  margin: 0;
+}
+
+.admin-stage-card p:not(.eyebrow) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  flex: 1;
+}
+
+.admin-stage-badge {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 5px 10px;
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  border: 1px solid #d7c7a4;
+  background: var(--cream);
+  color: var(--gold-dark);
+}
+
 /* Tablet Breakpoint
    -------------------------------------------------------------------------- */
 @media (max-width: 920px) {
   .checkout-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-stage-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1757,6 +1988,22 @@ footer small {
   .checkout-form-card,
   .checkout-summary-card {
     padding: 20px 18px;
+  }
+
+  .admin-auth-wrap {
+    padding: 36px 5% 56px;
+  }
+
+  .admin-login-card {
+    padding: 26px 20px;
+  }
+
+  .admin-shell-hero {
+    padding: 30px 6% 26px;
+  }
+
+  .admin-shell-body {
+    padding: 26px 5% 56px;
   }
 
   .form-grid {
