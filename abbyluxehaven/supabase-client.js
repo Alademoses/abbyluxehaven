@@ -304,36 +304,125 @@
   async function deleteProduct(id) {
     return request("/rest/v1/products?id=eq." + encodeURIComponent(id), {
       method: "DELETE",
+      headers: buildHeaders(true, {
+        Prefer: "return=representation"
+      })
+    });
+  }
+
+  function extractStorageObjectPath(publicUrl) {
+    const { url, bucket } = getConfig();
+    const raw = String(publicUrl || "").trim();
+    if (!url || !bucket || !raw) return null;
+    const prefix = url + "/storage/v1/object/public/" + bucket + "/";
+    if (raw.indexOf(prefix) !== 0) return null;
+    const pathPart = raw.slice(prefix.length).split("?")[0].split("#")[0];
+    if (!pathPart) return null;
+    try {
+      return decodeURIComponent(pathPart);
+    } catch {
+      return pathPart;
+    }
+  }
+
+  function encodeObjectPath(objectPath) {
+    return String(objectPath || "")
+      .split("/")
+      .filter(Boolean)
+      .map(function (segment) { return encodeURIComponent(segment); })
+      .join("/");
+  }
+
+  async function isImageUrlInUse(imageUrl, excludeProductId) {
+    const rawUrl = String(imageUrl || "").trim();
+    if (!rawUrl) return false;
+    let query = "/rest/v1/products?select=id&image_url=eq." + encodeURIComponent(rawUrl) + "&limit=1";
+    if (excludeProductId) {
+      query += "&id=neq." + encodeURIComponent(excludeProductId);
+    }
+    const rows = await request(query, {
       headers: buildHeaders(true)
     });
+    return Array.isArray(rows) && rows.length > 0;
   }
 
   async function uploadProductImage(file) {
     const { url, bucket } = getConfig();
     if (!isConfigured()) throw new Error("Supabase is not configured.");
-    if (!file || !file.type || file.type.indexOf("image/") !== 0) {
+    const allowedMimeTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/svg+xml"
+    ];
+    if (!file || !file.type || allowedMimeTypes.indexOf(file.type.toLowerCase()) === -1) {
       throw new Error("Please select a valid image file (JPG, PNG, WebP, GIF, or SVG).");
     }
     const maxBytes = 5 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      throw new Error("Image must be 5 MB or smaller.");
+    if (!Number.isFinite(file.size) || file.size <= 0 || file.size > maxBytes) {
+      throw new Error("Image must be non-empty and 5 MB or smaller.");
     }
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const rawExt = (String(file.name || "").split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const allowedExts = ["jpg", "jpeg", "png", "webp", "gif", "svg"];
+    const mimeExtMap = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+      "image/svg+xml": "svg"
+    };
+    const ext = allowedExts.indexOf(rawExt) !== -1
+      ? rawExt
+      : (mimeExtMap[file.type.toLowerCase()] || "jpg");
     const safeName = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
     const objectPath = "products/" + safeName;
-    const res = await fetch(url + "/storage/v1/object/" + bucket + "/" + objectPath, {
+    const res = await fetch(url + "/storage/v1/object/" + encodeURIComponent(bucket) + "/" + encodeObjectPath(objectPath), {
       method: "POST",
       headers: buildHeaders(true, {
         "Content-Type": file.type || "application/octet-stream",
-        "x-upsert": "true"
+        "x-upsert": "false"
       }),
       body: file
     });
     if (!res.ok) {
-      const errText = await res.text();
-      throw new Error("Image upload failed: " + errText);
+      const errText = await res.text().catch(function () { return ""; });
+      let errMsg = "Image upload failed.";
+      try {
+        const parsed = errText ? JSON.parse(errText) : null;
+        if (parsed && (parsed.message || parsed.error)) {
+          errMsg = "Image upload failed: " + (parsed.message || parsed.error);
+        }
+      } catch {
+        if (errText) errMsg = "Image upload failed.";
+      }
+      const err = new Error(errMsg);
+      err.status = res.status;
+      throw err;
     }
-    return url + "/storage/v1/object/public/" + bucket + "/" + objectPath;
+    return url + "/storage/v1/object/public/" + encodeURIComponent(bucket) + "/" + encodeObjectPath(objectPath);
+  }
+
+  async function deleteProductImage(publicUrl) {
+    const { url, bucket } = getConfig();
+    if (!isConfigured()) return { deleted: false, skipped: true };
+    const objectPath = extractStorageObjectPath(publicUrl);
+    if (!objectPath) {
+      return { deleted: false, skipped: true };
+    }
+    const res = await fetch(
+      url + "/storage/v1/object/" + encodeURIComponent(bucket) + "/" + encodeObjectPath(objectPath),
+      {
+        method: "DELETE",
+        headers: buildHeaders(true)
+      }
+    );
+    if (!res.ok && res.status !== 404) {
+      const err = new Error("Unable to remove unused product image from storage.");
+      err.status = res.status;
+      throw err;
+    }
+    return { deleted: true, skipped: false };
   }
 
   async function createOrder(orderPayload) {
@@ -384,6 +473,9 @@
     updateProduct,
     deleteProduct,
     uploadProductImage,
+    deleteProductImage,
+    extractStorageObjectPath,
+    isImageUrlInUse,
     createOrder,
     fetchOrders,
     updateOrderStatus

@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,6 +10,7 @@
   <meta name="description" content="Secure administrator access for ABBYLUXEHAVEN.">
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <div class="announcement">ABBYLUXEHAVEN ADMIN · Authorised store administrators only</div>
 
@@ -27,7 +29,8 @@
       <button class="button button-outline admin-header-signout" id="header-sign-out" type="button" hidden>
         Sign out
       </button>
-      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="site-nav">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu"
+        aria-expanded="false" aria-controls="site-nav">
         <span></span><span></span><span></span>
       </button>
     </div>
@@ -38,7 +41,8 @@
       <div class="admin-login-card admin-checking-card">
         <p class="eyebrow">SECURITY CHECK</p>
         <h1>Verifying <em>session.</em></h1>
-        <p class="admin-login-subtitle">Checking administrator authorisation with Supabase before loading dashboard access.</p>
+        <p class="admin-login-subtitle">Checking administrator authorisation with Supabase before loading dashboard
+          access.</p>
       </div>
     </section>
 
@@ -51,35 +55,18 @@
         <form id="admin-login-form" novalidate>
           <div class="form-field">
             <label for="admin-email">Administrator email</label>
-            <input
-              id="admin-email"
-              name="email"
-              type="email"
-              autocomplete="username"
-              placeholder="admin@example.com"
-              required
-            >
+            <input id="admin-email" name="email" type="email" autocomplete="username" placeholder="admin@example.com"
+              required>
             <span class="field-error" id="admin-error-email" role="alert"></span>
           </div>
 
           <div class="form-field">
             <label for="admin-password">Password</label>
             <div class="admin-password-wrap">
-              <input
-                id="admin-password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="Enter your password"
-                required
-              >
-              <button
-                type="button"
-                id="toggle-admin-password"
-                class="admin-password-toggle"
-                aria-label="Show password"
-                aria-pressed="false"
-              >Show</button>
+              <input id="admin-password" name="password" type="password" autocomplete="current-password"
+                placeholder="Enter your password" required>
+              <button type="button" id="toggle-admin-password" class="admin-password-toggle" aria-label="Show password"
+                aria-pressed="false">Show</button>
             </div>
             <span class="field-error" id="admin-error-password" role="alert"></span>
           </div>
@@ -93,7 +80,8 @@
 
         <div class="admin-security-note">
           <strong>Authorised administrators only.</strong>
-          <span>Access is verified against Supabase Authentication and the database administrator allowlist. Public registration is disabled.</span>
+          <span>Access is verified against Supabase Authentication and the database administrator allowlist. Public
+            registration is disabled.</span>
         </div>
 
         <a class="admin-back-link" href="index.html">← Return to storefront</a>
@@ -119,49 +107,162 @@
 
       <div class="admin-shell-body">
         <div class="admin-tabs" role="tablist" aria-label="Dashboard sections">
-          <button type="button" class="filter active" role="tab" aria-selected="true" data-admin-tab="overview">Overview</button>
-          <button type="button" class="filter" role="tab" aria-selected="false" data-admin-tab="products">Products</button>
-          <button type="button" class="filter" role="tab" aria-selected="false" data-admin-tab="categories">Categories</button>
+          <button type="button" class="filter active" role="tab" aria-selected="true"
+            data-admin-tab="overview">Overview</button>
+          <button type="button" class="filter" role="tab" aria-selected="false"
+            data-admin-tab="products">Products</button>
+          <button type="button" class="filter" role="tab" aria-selected="false"
+            data-admin-tab="categories">Categories</button>
           <button type="button" class="filter" role="tab" aria-selected="false" data-admin-tab="orders">Orders</button>
         </div>
 
         <div id="admin-panel-overview" class="admin-panel" role="tabpanel">
-          <div class="admin-card">
-            <p class="eyebrow">STAGE 1 · AUTHENTICATION ACTIVE</p>
-            <h2>Administrator access verified</h2>
-            <p>Your session has been authenticated by Supabase Auth and confirmed against the <code>admin_users</code> allowlist. Database mutations and order views remain protected by Row Level Security.</p>
+          <div class="admin-overview-head">
+            <div>
+              <p class="eyebrow">STORE OVERVIEW</p>
+              <h2>Live store snapshot</h2>
+            </div>
+            <button id="refresh-overview-btn" type="button" class="button button-outline admin-refresh-btn">
+              Refresh data
+            </button>
           </div>
 
-          <div class="admin-stage-grid">
-            <article class="admin-stage-card">
-              <p class="eyebrow">PRODUCTS &amp; IMAGES</p>
-              <h3>Catalogue management</h3>
-              <p>Add, edit, stock-toggle, and upload product photos to the <code>product-images</code> bucket in the next stage.</p>
-              <span class="admin-stage-badge">Next stage</span>
-            </article>
+          <div id="overview-loading" class="admin-card admin-state-card" role="status" aria-live="polite">
+            <p class="eyebrow">LOADING DATA</p>
+            <h3>Fetching live store statistics...</h3>
+            <p>Reading current categories, products, and orders from Supabase.</p>
+          </div>
 
-            <article class="admin-stage-card">
-              <p class="eyebrow">CATEGORIES</p>
-              <h3>Category management</h3>
-              <p>Manage and sort storefront categories synced with Supabase <code>categories</code> in the next stage.</p>
-              <span class="admin-stage-badge">Next stage</span>
-            </article>
+          <div id="overview-error" class="admin-card admin-state-card admin-state-error" role="alert" hidden>
+            <p class="eyebrow">CONNECTION ISSUE</p>
+            <h3>Unable to load overview data.</h3>
+            <p id="overview-error-message">Please check your connection or session and try again.</p>
+            <button id="retry-overview-btn" type="button" class="button button-gold">Try again</button>
+          </div>
 
-            <article class="admin-stage-card">
-              <p class="eyebrow">ORDERS &amp; STATS</p>
-              <h3>Order management</h3>
-              <p>Review customer WhatsApp orders and update <code>order_status</code> safely in an upcoming stage.</p>
-              <span class="admin-stage-badge">Upcoming stage</span>
-            </article>
+          <div id="overview-content" hidden>
+            <div class="admin-stats-grid" aria-label="Store statistics">
+              <article class="admin-stat-card">
+                <span class="admin-stat-label">Total Products</span>
+                <strong class="admin-stat-value" id="stat-total-products">0</strong>
+                <small class="admin-stat-note" id="stat-products-note">All catalogue items</small>
+              </article>
+
+              <article class="admin-stat-card">
+                <span class="admin-stat-label">Total Categories</span>
+                <strong class="admin-stat-value" id="stat-total-categories">0</strong>
+                <small class="admin-stat-note">Active store categories</small>
+              </article>
+
+              <article class="admin-stat-card">
+                <span class="admin-stat-label">Total Orders</span>
+                <strong class="admin-stat-value" id="stat-total-orders">0</strong>
+                <small class="admin-stat-note">Recorded customer orders</small>
+              </article>
+
+              <article class="admin-stat-card">
+                <span class="admin-stat-label">Pending Orders</span>
+                <strong class="admin-stat-value" id="stat-pending-orders">0</strong>
+                <small class="admin-stat-note">Awaiting confirmation or dispatch</small>
+              </article>
+
+              <article class="admin-stat-card">
+                <span class="admin-stat-label">Completed Orders</span>
+                <strong class="admin-stat-value" id="stat-completed-orders">0</strong>
+                <small class="admin-stat-note">Orders marked delivered</small>
+              </article>
+
+              <article class="admin-stat-card">
+                <span class="admin-stat-label">Total Sales</span>
+                <strong class="admin-stat-value admin-stat-value-sm" id="stat-total-sales">Unavailable</strong>
+                <small class="admin-stat-note" id="stat-total-sales-note">Requires verified paid order records</small>
+              </article>
+            </div>
+
+            <div class="admin-overview-grid">
+              <section class="admin-card admin-section-card" aria-labelledby="recent-orders-heading">
+                <div class="admin-section-card-head">
+                  <div>
+                    <p class="eyebrow">LATEST ACTIVITY</p>
+                    <h3 id="recent-orders-heading">Recent orders</h3>
+                  </div>
+                  <span class="admin-section-meta" id="recent-orders-meta"></span>
+                </div>
+                <div id="recent-orders-container"></div>
+              </section>
+
+              <section class="admin-card admin-section-card" aria-labelledby="product-summary-heading">
+                <div class="admin-section-card-head">
+                  <div>
+                    <p class="eyebrow">INVENTORY HEALTH</p>
+                    <h3 id="product-summary-heading">Product summary</h3>
+                  </div>
+                </div>
+                <div id="product-summary-container"></div>
+              </section>
+            </div>
           </div>
         </div>
 
         <div id="admin-panel-products" class="admin-panel" role="tabpanel" hidden>
-          <div class="admin-card">
-            <p class="eyebrow">STAGE 2 MODULE</p>
-            <h2>Product management</h2>
-            <p>Product creation, editing, deletion, and image upload controls will be enabled here in Stage 2.</p>
+          <div class="admin-overview-head">
+            <div>
+              <p class="eyebrow">PRODUCT CATALOGUE</p>
+              <h2>Manage products</h2>
+            </div>
+            <div class="admin-shell-actions">
+              <button id="refresh-products-btn" type="button" class="button button-outline admin-refresh-btn">
+                Refresh
+              </button>
+              <button id="open-add-product-btn" type="button" class="button button-gold admin-refresh-btn">
+                + Add product
+              </button>
+            </div>
           </div>
+
+          <div class="admin-products-toolbar">
+            <div class="search-box admin-search-box">
+              <label class="sr-only" for="admin-product-search">Search products</label>
+              <input
+                id="admin-product-search"
+                type="search"
+                placeholder="Search by name, category, colour, size..."
+                autocomplete="off"
+              >
+              <button id="clear-admin-search" class="clear-search" type="button" aria-label="Clear search" hidden>×</button>
+            </div>
+
+            <div class="admin-filter-group">
+              <label class="sr-only" for="admin-product-category-filter">Filter by category</label>
+              <select id="admin-product-category-filter" class="admin-filter-select">
+                <option value="All">All categories</option>
+              </select>
+
+              <label class="sr-only" for="admin-product-stock-filter">Filter by stock status</label>
+              <select id="admin-product-stock-filter" class="admin-filter-select">
+                <option value="All">All stock statuses</option>
+                <option value="in_stock">In stock only</option>
+                <option value="out_of_stock">Out of stock only</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="admin-products-count" class="admin-products-count" aria-live="polite"></p>
+
+          <div id="products-loading" class="admin-card admin-state-card" role="status" aria-live="polite">
+            <p class="eyebrow">LOADING CATALOGUE</p>
+            <h3>Fetching products from Supabase...</h3>
+            <p>Loading product records, stock statuses, and categories.</p>
+          </div>
+
+          <div id="products-error" class="admin-card admin-state-card admin-state-error" role="alert" hidden>
+            <p class="eyebrow">CONNECTION ISSUE</p>
+            <h3>Unable to load products right now.</h3>
+            <p id="products-error-message">Please check your connection or session and try again.</p>
+            <button id="retry-products-btn" type="button" class="button button-gold">Try again</button>
+          </div>
+
+          <div id="products-list-container" hidden></div>
         </div>
 
         <div id="admin-panel-categories" class="admin-panel" role="tabpanel" hidden>
@@ -176,7 +277,8 @@
           <div class="admin-card">
             <p class="eyebrow">STAGE 3 MODULE</p>
             <h2>Order management &amp; statistics</h2>
-            <p>Order listing, line-item inspection, status updates, and store totals will be enabled here in a later stage.</p>
+            <p>Order listing, line-item inspection, status updates, and store totals will be enabled here in a later
+              stage.</p>
           </div>
         </div>
       </div>
@@ -189,6 +291,121 @@
     <small>© <span id="year"></span> ABBYLUXEHAVEN. All rights reserved.</small>
   </footer>
 
+  <div class="modal-backdrop" id="admin-product-modal" role="dialog" aria-modal="true" aria-labelledby="admin-product-modal-title" aria-hidden="true">
+    <div class="modal-card admin-modal-card">
+      <button id="close-admin-product-modal" class="icon-button modal-close" type="button" aria-label="Close product form">×</button>
+      <div class="admin-modal-body">
+        <p class="eyebrow" id="admin-product-modal-eyebrow">NEW PRODUCT</p>
+        <h2 id="admin-product-modal-title">Add product</h2>
+
+        <form id="admin-product-form" novalidate>
+          <div class="form-grid">
+            <div class="form-field form-field-full">
+              <label for="product-form-name">Product name <span aria-hidden="true">*</span></label>
+              <input id="product-form-name" name="name" type="text" maxlength="160" placeholder="e.g. Luxury Velvet Handbag" required>
+              <span class="field-error" id="error-product-name" role="alert"></span>
+            </div>
+
+            <div class="form-field">
+              <label for="product-form-category">Category <span aria-hidden="true">*</span></label>
+              <select id="product-form-category" name="category" required>
+                <option value="">Select category</option>
+              </select>
+              <span class="field-error" id="error-product-category" role="alert"></span>
+            </div>
+
+            <div class="form-field">
+              <label for="product-form-price">Price (₦ NGN) <span aria-hidden="true">*</span></label>
+              <input id="product-form-price" name="price" type="number" min="0" max="2147483647" step="1" placeholder="e.g. 25000" required>
+              <span class="field-error" id="error-product-price" role="alert"></span>
+            </div>
+
+            <div class="form-field">
+              <label for="product-form-colours">Colours (optional)</label>
+              <input id="product-form-colours" name="colours" type="text" maxlength="200" placeholder="e.g. Black, gold, cream">
+            </div>
+
+            <div class="form-field">
+              <label for="product-form-sizes">Sizes / Volume (optional)</label>
+              <input id="product-form-sizes" name="sizes" type="text" maxlength="120" placeholder="e.g. S, M, L or 50ml">
+            </div>
+
+            <div class="form-field">
+              <label for="product-form-tag">Badge tag (optional)</label>
+              <input id="product-form-tag" name="tag" type="text" maxlength="40" placeholder="e.g. New Arrival">
+            </div>
+
+            <div class="form-field">
+              <label for="product-form-symbol">Monogram fallback</label>
+              <input id="product-form-symbol" name="symbol" type="text" maxlength="6" placeholder="AL">
+            </div>
+
+            <div class="form-field form-field-full">
+              <label for="product-form-description">Description (optional)</label>
+              <textarea id="product-form-description" name="description" rows="3" maxlength="1500" placeholder="Key product details, material, or packaging notes..."></textarea>
+            </div>
+
+            <div class="form-field form-field-full">
+              <label class="admin-checkbox-row" for="product-form-instock">
+                <input id="product-form-instock" name="in_stock" type="checkbox" checked>
+                <span>In stock (available for customers to browse and order)</span>
+              </label>
+            </div>
+
+            <div class="form-field form-field-full">
+              <label for="product-form-image-file">Product image</label>
+              <div class="admin-image-upload-box">
+                <div class="admin-image-preview" id="product-image-preview">
+                  <span>No image selected</span>
+                </div>
+                <div class="admin-image-upload-controls">
+                  <input
+                    id="product-form-image-file"
+                    name="imageFile"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                  >
+                  <small class="admin-upload-help">JPG, PNG, WebP, GIF, or SVG · Max 5 MB. Uploaded securely to the <code>product-images</code> bucket.</small>
+                  <div class="admin-image-actions">
+                    <button id="clear-product-image-btn" type="button" class="button button-outline admin-btn-sm" hidden>
+                      Remove image
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <span class="field-error" id="error-product-image" role="alert"></span>
+            </div>
+          </div>
+
+          <div id="admin-product-form-status" class="checkout-status" role="alert" aria-live="assertive" hidden></div>
+
+          <div class="admin-modal-actions">
+            <button id="cancel-admin-product-btn" type="button" class="button button-outline">Cancel</button>
+            <button id="save-admin-product-btn" type="submit" class="button button-gold">Save product</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="admin-delete-modal" role="dialog" aria-modal="true" aria-labelledby="admin-delete-modal-title" aria-hidden="true">
+    <div class="modal-card admin-delete-card">
+      <button id="close-admin-delete-modal" class="icon-button modal-close" type="button" aria-label="Close delete confirmation">×</button>
+      <div class="admin-modal-body">
+        <p class="eyebrow">CONFIRM DELETION</p>
+        <h2 id="admin-delete-modal-title">Delete product?</h2>
+        <p class="admin-delete-copy">
+          Are you sure you want to permanently remove <strong id="delete-product-name"></strong> from the live catalogue? Historical order snapshots are preserved, and unused Storage images will be cleaned up safely.
+        </p>
+        <div id="admin-delete-status" class="checkout-status" role="alert" aria-live="assertive" hidden></div>
+        <div class="admin-modal-actions">
+          <button id="cancel-delete-product-btn" type="button" class="button button-outline">Cancel</button>
+          <button id="confirm-delete-product-btn" type="button" class="button button-danger">Delete product</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
@@ -196,4 +413,5 @@
   <script src="store-utils.js"></script>
   <script src="admin.js"></script>
 </body>
+
 </html>
