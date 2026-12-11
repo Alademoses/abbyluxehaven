@@ -161,6 +161,69 @@
   let deletingCategoryTarget = null;
   let lastCategoryFocusEl = null;
 
+  // Orders management DOM references
+  const refreshOrdersBtn = document.getElementById("refresh-orders-btn");
+  const adminOrderSearchInput = document.getElementById("admin-order-search");
+  const clearAdminOrderSearchBtn = document.getElementById("clear-admin-order-search");
+  const adminOrderStatusFilterSelect = document.getElementById("admin-order-status-filter");
+  const adminOrderDateFilterSelect = document.getElementById("admin-order-date-filter");
+  const adminOrdersCountEl = document.getElementById("admin-orders-count");
+  const ordersLoadingEl = document.getElementById("orders-loading");
+  const ordersErrorEl = document.getElementById("orders-error");
+  const ordersErrorMessageEl = document.getElementById("orders-error-message");
+  const retryOrdersBtn = document.getElementById("retry-orders-btn");
+  const ordersListContainer = document.getElementById("orders-list-container");
+
+  // Order Details Modal DOM references
+  const orderModal = document.getElementById("admin-order-modal");
+  const closeOrderModalBtn = document.getElementById("close-admin-order-modal");
+  const closeOrderModalFooterBtn = document.getElementById("close-order-modal-footer-btn");
+  const orderModalTitle = document.getElementById("admin-order-modal-title");
+  const orderDetailDateEl = document.getElementById("order-detail-date");
+  const orderDetailStatusBadge = document.getElementById("order-detail-status-badge");
+  const orderDetailCustomerNameEl = document.getElementById("order-detail-customer-name");
+  const orderDetailCustomerPhoneEl = document.getElementById("order-detail-customer-phone");
+  const orderDetailCustomerEmailEl = document.getElementById("order-detail-customer-email");
+  const orderDetailAddressEl = document.getElementById("order-detail-address");
+  const orderDetailCityStateEl = document.getElementById("order-detail-city-state");
+  const orderDetailInstructionsEl = document.getElementById("order-detail-instructions");
+  const orderWhatsappBox = document.getElementById("order-whatsapp-box");
+  const orderDetailRefEl = document.getElementById("order-detail-ref");
+  const orderDetailPaymentMethodEl = document.getElementById("order-detail-payment-method");
+  const orderDetailPaymentStatusEl = document.getElementById("order-detail-payment-status");
+  const orderDetailPaymentRefEl = document.getElementById("order-detail-payment-ref");
+  const orderDetailSubtotalEl = document.getElementById("order-detail-subtotal");
+  const orderDetailDeliveryFeeEl = document.getElementById("order-detail-delivery-fee");
+  const orderDetailTotalEl = document.getElementById("order-detail-total");
+  const orderDetailItemsContainer = document.getElementById("order-detail-items-container");
+  const orderStatusForm = document.getElementById("admin-order-status-form");
+  const orderStatusSelect = document.getElementById("order-detail-status-select");
+  const saveOrderStatusBtn = document.getElementById("save-order-status-btn");
+  const orderCancelConfirmBox = document.getElementById("order-cancel-confirm-box");
+  const cancelConfirmOrderRefEl = document.getElementById("cancel-confirm-order-ref");
+  const abortCancelOrderBtn = document.getElementById("abort-cancel-order-btn");
+  const confirmCancelOrderBtn = document.getElementById("confirm-cancel-order-btn");
+  const orderStatusFeedbackBox = document.getElementById("admin-order-status-feedback");
+
+  const VALID_ORDER_STATUSES = [
+    "pending",
+    "confirmed",
+    "processing",
+    "dispatched",
+    "delivered",
+    "cancelled"
+  ];
+
+  let adminOrders = [];
+  let ordersState = "idle"; // "idle" | "loading" | "ready" | "error"
+  let isLoadingOrders = false;
+  let orderSearchQuery = "";
+  let orderStatusFilter = "All";
+  let orderDateFilter = "All";
+  let activeOrderTarget = null;
+  let isUpdatingOrderStatus = false;
+  let lastOrderFocusEl = null;
+
   function setFieldError(inputEl, errorId, message) {
     const errorEl = document.getElementById(errorId);
     if (errorEl) {
@@ -224,6 +287,15 @@
       (categoriesState === "idle" || categoriesState === "error")
     ) {
       loadCategoriesData({ verifySession: false });
+    }
+
+    if (
+      target === "orders" &&
+      dashboardShell &&
+      !dashboardShell.hidden &&
+      (ordersState === "idle" || ordersState === "error")
+    ) {
+      loadOrdersData({ verifySession: false });
     }
   }
 
@@ -1857,6 +1929,577 @@
     setCategoriesState("idle");
   }
 
+  // ---------------------------------------------------------------------------
+  // Stage 5: Order Management
+  // ---------------------------------------------------------------------------
+  function setOrdersState(stateName, errorMessage) {
+    ordersState = stateName;
+    if (ordersLoadingEl) ordersLoadingEl.hidden = stateName !== "loading";
+    if (ordersErrorEl) ordersErrorEl.hidden = stateName !== "error";
+    if (ordersListContainer) ordersListContainer.hidden = stateName !== "ready";
+    if (ordersErrorMessageEl && stateName === "error") {
+      ordersErrorMessageEl.textContent =
+        errorMessage || "Unable to fetch orders from Supabase right now. Please try again.";
+    }
+    if (stateName === "loading" && adminOrdersCountEl) {
+      adminOrdersCountEl.textContent = "Loading orders...";
+    } else if (stateName === "error" && adminOrdersCountEl) {
+      adminOrdersCountEl.textContent = "Unable to load orders";
+    }
+  }
+
+  function getSafePaymentStatus(rawStatus) {
+    const allowed = ["unpaid", "pending", "paid", "failed"];
+    const normalized = String(rawStatus || "unpaid").trim().toLowerCase();
+    const slug = allowed.indexOf(normalized) !== -1 ? normalized : "unknown";
+    const label = slug.charAt(0).toUpperCase() + slug.slice(1);
+    return { slug: slug, label: label };
+  }
+
+  function formatWhatsAppPhone(rawPhone) {
+    const raw = String(rawPhone || "").trim();
+    if (!raw) return "";
+    const hasPlus = raw.indexOf("+") === 0;
+    let digits = raw.replace(/\D/g, "");
+    if (!digits || digits.length < 7 || digits.length > 15) return "";
+
+    if (digits.indexOf("00") === 0 && digits.length > 9) {
+      digits = digits.slice(2);
+    } else if (!hasPlus && digits.length === 11 && digits.charAt(0) === "0") {
+      digits = "234" + digits.slice(1);
+    } else if (!hasPlus && digits.length === 10 && /^[789]/.test(digits)) {
+      digits = "234" + digits;
+    }
+
+    if (digits.length < 10 || digits.length > 15) {
+      return "";
+    }
+    return digits;
+  }
+
+  function matchesOrderDateFilter(isoValue, filterKey) {
+    if (!filterKey || filterKey === "All") return true;
+    const timestamp = new Date(isoValue).getTime();
+    if (!Number.isFinite(timestamp)) return false;
+
+    const now = new Date();
+    if (filterKey === "today") {
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      return timestamp >= startOfToday;
+    }
+    if (filterKey === "7d") {
+      return timestamp >= Date.now() - 7 * 24 * 60 * 60 * 1000;
+    }
+    if (filterKey === "30d") {
+      return timestamp >= Date.now() - 30 * 24 * 60 * 60 * 1000;
+    }
+    if (filterKey === "month") {
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      return timestamp >= startOfMonth;
+    }
+    return true;
+  }
+
+  function getFilteredAdminOrders() {
+    const query = orderSearchQuery.trim().toLowerCase();
+    return adminOrders.filter(function (order) {
+      if (!order) return false;
+      if (orderStatusFilter !== "All" && order.order_status !== orderStatusFilter) {
+        return false;
+      }
+      if (!matchesOrderDateFilter(order.created_at, orderDateFilter)) {
+        return false;
+      }
+      if (!query) return true;
+
+      const haystack = (
+        (order.order_ref || "") + " " +
+        (order.customer_name || "") + " " +
+        (order.customer_email || "") + " " +
+        (order.customer_phone || "")
+      ).toLowerCase();
+      return haystack.indexOf(query) !== -1;
+    });
+  }
+
+  function resetAdminOrderFilters() {
+    orderSearchQuery = "";
+    orderStatusFilter = "All";
+    orderDateFilter = "All";
+    if (adminOrderSearchInput) adminOrderSearchInput.value = "";
+    if (clearAdminOrderSearchBtn) clearAdminOrderSearchBtn.hidden = true;
+    if (adminOrderStatusFilterSelect) adminOrderStatusFilterSelect.value = "All";
+    if (adminOrderDateFilterSelect) adminOrderDateFilterSelect.value = "All";
+    renderOrdersList();
+  }
+
+  function renderOrdersList() {
+    if (!ordersListContainer || ordersState !== "ready") return;
+    const esc = Store.escapeHtml;
+    const visible = getFilteredAdminOrders();
+
+    if (adminOrdersCountEl) {
+      if (!adminOrders.length) {
+        adminOrdersCountEl.textContent = "0 customer orders";
+      } else {
+        adminOrdersCountEl.textContent =
+          "Showing " + visible.length + " of " + adminOrders.length +
+          (adminOrders.length === 1 ? " order" : " orders");
+      }
+    }
+
+    if (!adminOrders.length) {
+      ordersListContainer.innerHTML =
+        '<div class="admin-card admin-empty-block">' +
+        "<p><strong>No customer orders yet.</strong></p>" +
+        "<p>Customer orders placed through checkout will appear here automatically.</p>" +
+        "</div>";
+      return;
+    }
+
+    if (!visible.length) {
+      ordersListContainer.innerHTML =
+        '<div class="admin-card admin-empty-block">' +
+        "<p><strong>No orders matched your current filters.</strong></p>" +
+        "<p>Try another reference, customer search, status, or date range.</p>" +
+        '<button type="button" class="button button-outline admin-empty-cta" id="reset-admin-order-filters-btn">Reset filters</button>' +
+        "</div>";
+      return;
+    }
+
+    const rowsHtml = visible.map(function (order) {
+      const id = String(order.id || "");
+      const ref = esc(order.order_ref || "—");
+      const name = esc(order.customer_name || "Customer");
+      const contactParts = [];
+      if (order.customer_phone) contactParts.push(order.customer_phone);
+      if (order.customer_email) contactParts.push(order.customer_email);
+      const dateStr = esc(formatOrderDate(order.created_at));
+      const totalStr = esc(Store.formatMoney(order.total));
+      const orderStatus = getSafeOrderStatus(order.order_status);
+      const paymentStatus = getSafePaymentStatus(order.payment_status);
+
+      return (
+        "<tr>" +
+        '<td data-label="Order Ref"><span class="admin-order-ref">' + ref + "</span></td>" +
+        '<td data-label="Customer">' +
+        '<div class="admin-order-customer-cell">' +
+        "<strong>" + name + "</strong>" +
+        (contactParts.length ? "<small>" + esc(contactParts.join(" · ")) + "</small>" : "") +
+        "</div>" +
+        "</td>" +
+        '<td data-label="Date">' + dateStr + "</td>" +
+        '<td data-label="Total"><strong>' + totalStr + "</strong>" +
+        '<small class="admin-order-pay-sub">Payment: ' + esc(paymentStatus.label) + "</small></td>" +
+        '<td data-label="Status"><span class="admin-status-badge status-' + esc(orderStatus.slug) + '">' + esc(orderStatus.label) + "</span></td>" +
+        '<td data-label="Action">' +
+        '<button type="button" class="details-button" data-open-order="' + esc(id) + '">View details</button>' +
+        "</td>" +
+        "</tr>"
+      );
+    }).join("");
+
+    ordersListContainer.innerHTML =
+      '<div class="admin-card admin-section-card">' +
+      '<div class="admin-table-wrap">' +
+      '<table class="admin-orders-table admin-orders-manage-table">' +
+      "<thead><tr>" +
+      "<th>Order Ref</th>" +
+      "<th>Customer</th>" +
+      "<th>Date</th>" +
+      "<th>Total</th>" +
+      "<th>Status</th>" +
+      "<th>Action</th>" +
+      "</tr></thead>" +
+      "<tbody>" + rowsHtml + "</tbody>" +
+      "</table>" +
+      "</div>" +
+      "</div>";
+  }
+
+  async function loadOrdersData(options) {
+    if (isLoadingOrders) return;
+    if (!dashboardShell || dashboardShell.hidden) return;
+
+    const shouldVerifySession = Boolean(options && options.verifySession);
+    isLoadingOrders = true;
+    setOrdersState("loading");
+
+    if (refreshOrdersBtn) {
+      refreshOrdersBtn.disabled = true;
+      refreshOrdersBtn.textContent = "Refreshing...";
+    }
+
+    try {
+      if (shouldVerifySession) {
+        const verification = await Supabase.verifyAdminSession();
+        if (!verification || !verification.authenticated || !verification.isAdmin || !verification.user) {
+          showView("login");
+          setLoginStatus("error", "Your administrator session has expired. Please sign in again.");
+          return;
+        }
+      }
+
+      const orders = await Supabase.fetchOrders();
+      if (!Array.isArray(orders)) {
+        throw new Error("Unexpected orders response format from Supabase.");
+      }
+
+      adminOrders = orders;
+      setOrdersState("ready");
+      renderOrdersList();
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        await Supabase.signOut().catch(function () {});
+        showView("login");
+        setLoginStatus("error", "Your administrator session is no longer valid. Please sign in again.");
+        return;
+      }
+      setOrdersState(
+        "error",
+        "Unable to fetch customer orders from Supabase right now. Please check your connection and try again."
+      );
+    } finally {
+      isLoadingOrders = false;
+      if (refreshOrdersBtn) {
+        refreshOrdersBtn.disabled = false;
+        refreshOrdersBtn.textContent = "Refresh";
+      }
+    }
+  }
+
+  function renderOrderItemsTable(itemsList, sourceLabel) {
+    if (!orderDetailItemsContainer) return;
+    const esc = Store.escapeHtml;
+
+    if (!Array.isArray(itemsList) || !itemsList.length) {
+      orderDetailItemsContainer.innerHTML =
+        '<div class="admin-empty-block">' +
+        "<p><strong>No line items recorded for this order.</strong></p>" +
+        "</div>";
+      return;
+    }
+
+    const rowsHtml = itemsList.map(function (item) {
+      const name = esc(item.product_name || item.name || "Product");
+      const category = esc(item.category || "");
+      const qty = Number(item.quantity != null ? item.quantity : item.qty) || 0;
+      const unitPrice = Number(item.unit_price != null ? item.unit_price : item.price) || 0;
+      const lineTotal = Number(item.line_total != null ? item.line_total : item.lineTotal) || (unitPrice * qty);
+
+      return (
+        "<tr>" +
+        '<td data-label="Product"><strong>' + name + "</strong>" +
+        (category ? '<small class="admin-order-item-cat">' + category + "</small>" : "") + "</td>" +
+        '<td data-label="Qty">' + esc(String(qty)) + "</td>" +
+        '<td data-label="Unit price">' + esc(Store.formatMoney(unitPrice)) + "</td>" +
+        '<td data-label="Line total"><strong>' + esc(Store.formatMoney(lineTotal)) + "</strong></td>" +
+        "</tr>"
+      );
+    }).join("");
+
+    orderDetailItemsContainer.innerHTML =
+      '<div class="admin-table-wrap">' +
+      '<table class="admin-orders-table admin-order-items-table">' +
+      "<thead><tr>" +
+      "<th>Product</th>" +
+      "<th>Qty</th>" +
+      "<th>Unit price</th>" +
+      "<th>Line total</th>" +
+      "</tr></thead>" +
+      "<tbody>" + rowsHtml + "</tbody>" +
+      "</table>" +
+      "</div>" +
+      (sourceLabel ? '<p class="admin-order-items-note">' + esc(sourceLabel) + "</p>" : "");
+  }
+
+  async function loadOrderItemsForModal(order) {
+    if (!orderDetailItemsContainer || !order) return;
+    const targetOrderId = String(order.id || "");
+    orderDetailItemsContainer.innerHTML =
+      '<p class="admin-order-items-loading">Loading ordered items...</p>';
+
+    try {
+      const dbItems = await Supabase.fetchOrderItems(targetOrderId);
+      if (!activeOrderTarget || String(activeOrderTarget.id) !== targetOrderId) {
+        return;
+      }
+      if (Array.isArray(dbItems) && dbItems.length > 0) {
+        renderOrderItemsTable(dbItems, "");
+        return;
+      }
+      if (Array.isArray(order.items) && order.items.length > 0) {
+        renderOrderItemsTable(order.items, "Loaded from recorded order snapshot.");
+        return;
+      }
+      renderOrderItemsTable([], "");
+    } catch (err) {
+      if (!activeOrderTarget || String(activeOrderTarget.id) !== targetOrderId) {
+        return;
+      }
+      if (err && (err.status === 401 || err.status === 403)) {
+        closeOrderModal(true);
+        await Supabase.signOut().catch(function () {});
+        showView("login");
+        setLoginStatus("error", "Your administrator session is no longer valid. Please sign in again.");
+        return;
+      }
+      if (Array.isArray(order.items) && order.items.length > 0) {
+        renderOrderItemsTable(order.items, "Showing order snapshot (order_items lookup unavailable).");
+        return;
+      }
+      orderDetailItemsContainer.innerHTML =
+        '<div class="admin-empty-block">' +
+        "<p><strong>Unable to load ordered items.</strong></p>" +
+        "<p>Please close and try opening this order again.</p>" +
+        "</div>";
+    }
+  }
+
+  function populateOrderModalHeaderAndFields(order) {
+    const esc = Store.escapeHtml;
+    const status = getSafeOrderStatus(order.order_status);
+    const payStatus = getSafePaymentStatus(order.payment_status);
+
+    if (orderModalTitle) orderModalTitle.textContent = order.order_ref || "Order details";
+    if (orderDetailDateEl) {
+      orderDetailDateEl.textContent = "Placed " + formatOrderDate(order.created_at);
+    }
+    if (orderDetailStatusBadge) {
+      orderDetailStatusBadge.textContent = status.label;
+      orderDetailStatusBadge.className = "admin-status-badge status-" + status.slug;
+    }
+
+    if (orderDetailCustomerNameEl) orderDetailCustomerNameEl.textContent = order.customer_name || "—";
+    if (orderDetailCustomerPhoneEl) orderDetailCustomerPhoneEl.textContent = order.customer_phone || "—";
+    if (orderDetailCustomerEmailEl) orderDetailCustomerEmailEl.textContent = order.customer_email || "—";
+    if (orderDetailAddressEl) orderDetailAddressEl.textContent = order.delivery_address || "—";
+    if (orderDetailCityStateEl) {
+      const cityState = [order.delivery_city, order.delivery_state].filter(Boolean).join(", ");
+      orderDetailCityStateEl.textContent = cityState || "—";
+    }
+    if (orderDetailInstructionsEl) {
+      orderDetailInstructionsEl.textContent = order.delivery_instructions || "None";
+    }
+
+    if (orderWhatsappBox) {
+      const waDigits = formatWhatsAppPhone(order.customer_phone);
+      if (waDigits) {
+        const draftMsg =
+          "Hello " + (order.customer_name || "there") +
+          ", this is ABBYLUXEHAVEN regarding your order " + (order.order_ref || "") + ".";
+        const waHref = "https://wa.me/" + waDigits + "?text=" + encodeURIComponent(draftMsg);
+        orderWhatsappBox.innerHTML =
+          '<a class="button button-outline admin-btn-sm" href="' + esc(waHref) + '" target="_blank" rel="noopener noreferrer">' +
+          "Message customer on WhatsApp ↗" +
+          "</a>" +
+          '<small class="admin-whatsapp-note">Opens WhatsApp (+' + esc(waDigits) + ") for you to review and send manually.</small>";
+      } else {
+        orderWhatsappBox.innerHTML =
+          '<small class="admin-whatsapp-note">No valid international WhatsApp number recorded for this customer.</small>';
+      }
+    }
+
+    if (orderDetailRefEl) orderDetailRefEl.textContent = order.order_ref || "—";
+    if (orderDetailPaymentMethodEl) {
+      const methodRaw = String(order.payment_method || "whatsapp").trim();
+      orderDetailPaymentMethodEl.textContent = methodRaw.charAt(0).toUpperCase() + methodRaw.slice(1);
+    }
+    if (orderDetailPaymentStatusEl) {
+      orderDetailPaymentStatusEl.innerHTML =
+        '<span class="admin-status-badge status-pay-' + esc(payStatus.slug) + '">' + esc(payStatus.label) + "</span>";
+    }
+    if (orderDetailPaymentRefEl) {
+      orderDetailPaymentRefEl.textContent = order.payment_reference || "None recorded";
+    }
+    if (orderDetailSubtotalEl) orderDetailSubtotalEl.textContent = Store.formatMoney(order.subtotal);
+    if (orderDetailDeliveryFeeEl) {
+      const fee = Number(order.delivery_fee) || 0;
+      orderDetailDeliveryFeeEl.textContent = fee > 0
+        ? Store.formatMoney(fee)
+        : Store.formatMoney(0) + " (Confirmed manually)";
+    }
+    if (orderDetailTotalEl) orderDetailTotalEl.textContent = Store.formatMoney(order.total);
+
+    if (orderStatusSelect) {
+      orderStatusSelect.value = VALID_ORDER_STATUSES.indexOf(order.order_status) !== -1
+        ? order.order_status
+        : "pending";
+    }
+    if (cancelConfirmOrderRefEl) {
+      cancelConfirmOrderRefEl.textContent = order.order_ref || "";
+    }
+  }
+
+  function openOrderModal(order) {
+    if (!orderModal || !order || !order.id) return;
+    lastOrderFocusEl = document.activeElement;
+    activeOrderTarget = order;
+
+    if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+    setStatusBox(orderStatusFeedbackBox, "", "");
+    populateOrderModalHeaderAndFields(order);
+
+    orderModal.classList.add("open");
+    orderModal.setAttribute("aria-hidden", "false");
+    if (closeOrderModalBtn) closeOrderModalBtn.focus();
+
+    loadOrderItemsForModal(order);
+  }
+
+  function closeOrderModal(force) {
+    if (!orderModal || !orderModal.classList.contains("open")) return;
+    if (isUpdatingOrderStatus && !force) return;
+
+    orderModal.classList.remove("open");
+    orderModal.setAttribute("aria-hidden", "true");
+    activeOrderTarget = null;
+    if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+    if (orderDetailItemsContainer) orderDetailItemsContainer.innerHTML = "";
+    if (orderWhatsappBox) orderWhatsappBox.innerHTML = "";
+    setStatusBox(orderStatusFeedbackBox, "", "");
+
+    if (!force && lastOrderFocusEl && typeof lastOrderFocusEl.focus === "function") {
+      lastOrderFocusEl.focus();
+    }
+    lastOrderFocusEl = null;
+  }
+
+  async function performOrderStatusUpdate(nextStatus) {
+    if (isUpdatingOrderStatus || !activeOrderTarget) return;
+
+    if (VALID_ORDER_STATUSES.indexOf(nextStatus) === -1) {
+      setStatusBox(orderStatusFeedbackBox, "error", "Please select a valid order status.");
+      return;
+    }
+
+    const targetOrderId = String(activeOrderTarget.id || "");
+    isUpdatingOrderStatus = true;
+    setStatusBox(orderStatusFeedbackBox, "", "");
+    if (saveOrderStatusBtn) {
+      saveOrderStatusBtn.disabled = true;
+      saveOrderStatusBtn.textContent = "Updating...";
+    }
+    if (confirmCancelOrderBtn) confirmCancelOrderBtn.disabled = true;
+    if (abortCancelOrderBtn) abortCancelOrderBtn.disabled = true;
+
+    try {
+      const verification = await Supabase.verifyAdminSession();
+      if (!verification || !verification.authenticated || !verification.isAdmin || !verification.user) {
+        isUpdatingOrderStatus = false;
+        closeOrderModal(true);
+        showView("login");
+        setLoginStatus("error", "Your administrator session expired. Please sign in again.");
+        return;
+      }
+
+      const updatedRows = await Supabase.updateOrderStatus(targetOrderId, nextStatus);
+      if (!Array.isArray(updatedRows) || !updatedRows.length) {
+        throw new Error("Order status could not be updated.");
+      }
+
+      const updatedOrder = updatedRows[0];
+      adminOrders = adminOrders.map(function (o) {
+        return o && String(o.id) === targetOrderId ? updatedOrder : o;
+      });
+      activeOrderTarget = updatedOrder;
+
+      if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+      populateOrderModalHeaderAndFields(updatedOrder);
+      renderOrdersList();
+      loadOverviewData({ verifySession: false });
+
+      setStatusBox(
+        orderStatusFeedbackBox,
+        "success",
+        "Order status updated to " + getSafeOrderStatus(updatedOrder.order_status).label + "."
+      );
+      Store.showToast("Order status updated");
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        isUpdatingOrderStatus = false;
+        closeOrderModal(true);
+        await Supabase.signOut().catch(function () {});
+        showView("login");
+        setLoginStatus("error", "Your administrator session is no longer valid. Please sign in again.");
+        return;
+      }
+      setStatusBox(
+        orderStatusFeedbackBox,
+        "error",
+        formatAuthOrGenericOrderError(err)
+      );
+    } finally {
+      isUpdatingOrderStatus = false;
+      if (saveOrderStatusBtn) {
+        saveOrderStatusBtn.disabled = false;
+        saveOrderStatusBtn.textContent = "Update status";
+      }
+      if (confirmCancelOrderBtn) confirmCancelOrderBtn.disabled = false;
+      if (abortCancelOrderBtn) abortCancelOrderBtn.disabled = false;
+    }
+  }
+
+  function formatAuthOrGenericOrderError(err) {
+    if (!err) return "Could not update order status right now.";
+    const raw = String(err.message || "");
+    if (raw.toLowerCase().indexOf("failed to fetch") !== -1) {
+      return "Network error while contacting Supabase. Please check your connection.";
+    }
+    return raw || "Could not update order status right now.";
+  }
+
+  function handleOrderStatusFormSubmit(event) {
+    event.preventDefault();
+    if (isUpdatingOrderStatus || !activeOrderTarget || !orderStatusSelect) return;
+
+    const nextStatus = orderStatusSelect.value;
+    if (VALID_ORDER_STATUSES.indexOf(nextStatus) === -1) {
+      setStatusBox(orderStatusFeedbackBox, "error", "Please select a valid order status.");
+      return;
+    }
+
+    if (nextStatus === activeOrderTarget.order_status) {
+      if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+      setStatusBox(
+        orderStatusFeedbackBox,
+        "success",
+        "Order is already marked as " + getSafeOrderStatus(nextStatus).label + "."
+      );
+      return;
+    }
+
+    if (nextStatus === "cancelled" && activeOrderTarget.order_status !== "cancelled") {
+      setStatusBox(orderStatusFeedbackBox, "", "");
+      if (orderCancelConfirmBox) {
+        orderCancelConfirmBox.hidden = false;
+      }
+      if (abortCancelOrderBtn) abortCancelOrderBtn.focus();
+      return;
+    }
+
+    if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+    performOrderStatusUpdate(nextStatus);
+  }
+
+  function resetOrdersUI() {
+    closeOrderModal(true);
+    adminOrders = [];
+    ordersState = "idle";
+    isLoadingOrders = false;
+    isUpdatingOrderStatus = false;
+    orderSearchQuery = "";
+    orderStatusFilter = "All";
+    orderDateFilter = "All";
+    if (adminOrderSearchInput) adminOrderSearchInput.value = "";
+    if (clearAdminOrderSearchBtn) clearAdminOrderSearchBtn.hidden = true;
+    if (adminOrderStatusFilterSelect) adminOrderStatusFilterSelect.value = "All";
+    if (adminOrderDateFilterSelect) adminOrderDateFilterSelect.value = "All";
+    if (adminOrdersCountEl) adminOrdersCountEl.textContent = "";
+    if (ordersListContainer) ordersListContainer.innerHTML = "";
+    setOrdersState("idle");
+  }
+
   function showView(viewName, user) {
     if (checkingSection) checkingSection.hidden = viewName !== "checking";
     if (loginSection) loginSection.hidden = viewName !== "login";
@@ -1878,6 +2521,7 @@
     resetOverviewUI();
     resetProductsUI();
     resetCategoriesUI();
+    resetOrdersUI();
     if (userEmailEl) {
       userEmailEl.textContent = "";
     }
@@ -2264,6 +2908,10 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
+    if (orderModal && orderModal.classList.contains("open")) {
+      closeOrderModal(false);
+      return;
+    }
     if (deleteCategoryModal && deleteCategoryModal.classList.contains("open")) {
       closeDeleteCategoryModal(false);
       return;
@@ -2391,6 +3039,103 @@
   if (deleteCategoryModal) {
     deleteCategoryModal.addEventListener("click", function (event) {
       if (event.target === deleteCategoryModal) closeDeleteCategoryModal(false);
+    });
+  }
+
+  // Orders management event listeners
+  if (refreshOrdersBtn) {
+    refreshOrdersBtn.addEventListener("click", function () {
+      loadOrdersData({ verifySession: true });
+    });
+  }
+  if (retryOrdersBtn) {
+    retryOrdersBtn.addEventListener("click", function () {
+      loadOrdersData({ verifySession: true });
+    });
+  }
+
+  if (adminOrderSearchInput) {
+    adminOrderSearchInput.addEventListener("input", function () {
+      orderSearchQuery = adminOrderSearchInput.value;
+      if (clearAdminOrderSearchBtn) {
+        clearAdminOrderSearchBtn.hidden = orderSearchQuery.trim().length === 0;
+      }
+      renderOrdersList();
+    });
+  }
+  if (clearAdminOrderSearchBtn) {
+    clearAdminOrderSearchBtn.addEventListener("click", function () {
+      orderSearchQuery = "";
+      if (adminOrderSearchInput) {
+        adminOrderSearchInput.value = "";
+        adminOrderSearchInput.focus();
+      }
+      clearAdminOrderSearchBtn.hidden = true;
+      renderOrdersList();
+    });
+  }
+  if (adminOrderStatusFilterSelect) {
+    adminOrderStatusFilterSelect.addEventListener("change", function () {
+      orderStatusFilter = adminOrderStatusFilterSelect.value;
+      renderOrdersList();
+    });
+  }
+  if (adminOrderDateFilterSelect) {
+    adminOrderDateFilterSelect.addEventListener("change", function () {
+      orderDateFilter = adminOrderDateFilterSelect.value;
+      renderOrdersList();
+    });
+  }
+
+  if (ordersListContainer) {
+    ordersListContainer.addEventListener("click", function (event) {
+      if (event.target.closest("#reset-admin-order-filters-btn")) {
+        resetAdminOrderFilters();
+        return;
+      }
+
+      const openBtn = event.target.closest("[data-open-order]");
+      if (openBtn) {
+        const target = adminOrders.find(function (o) {
+          return o && String(o.id) === openBtn.dataset.openOrder;
+        });
+        if (target) openOrderModal(target);
+      }
+    });
+  }
+
+  if (orderStatusSelect) {
+    orderStatusSelect.addEventListener("change", function () {
+      if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+      setStatusBox(orderStatusFeedbackBox, "", "");
+    });
+  }
+  if (orderStatusForm) {
+    orderStatusForm.addEventListener("submit", handleOrderStatusFormSubmit);
+  }
+  if (abortCancelOrderBtn) {
+    abortCancelOrderBtn.addEventListener("click", function () {
+      if (orderCancelConfirmBox) orderCancelConfirmBox.hidden = true;
+      if (orderStatusSelect && activeOrderTarget) {
+        orderStatusSelect.value = activeOrderTarget.order_status || "pending";
+        orderStatusSelect.focus();
+      }
+    });
+  }
+  if (confirmCancelOrderBtn) {
+    confirmCancelOrderBtn.addEventListener("click", function () {
+      performOrderStatusUpdate("cancelled");
+    });
+  }
+  if (closeOrderModalBtn) {
+    closeOrderModalBtn.addEventListener("click", function () { closeOrderModal(false); });
+  }
+  if (closeOrderModalFooterBtn) {
+    closeOrderModalFooterBtn.addEventListener("click", function () { closeOrderModal(false); });
+  }
+  if (orderModal) {
+    orderModal.addEventListener("click", function (event) {
+      if (event.target === orderModal) closeOrderModal(false);
     });
   }
 

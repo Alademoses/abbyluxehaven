@@ -313,12 +313,69 @@
         </div>
 
         <div id="admin-panel-orders" class="admin-panel" role="tabpanel" hidden>
-          <div class="admin-card">
-            <p class="eyebrow">STAGE 3 MODULE</p>
-            <h2>Order management &amp; statistics</h2>
-            <p>Order listing, line-item inspection, status updates, and store totals will be enabled here in a later
-              stage.</p>
+          <div class="admin-overview-head">
+            <div>
+              <p class="eyebrow">CUSTOMER ORDERS</p>
+              <h2>Manage orders</h2>
+            </div>
+            <div class="admin-shell-actions">
+              <button id="refresh-orders-btn" type="button" class="button button-outline admin-refresh-btn">
+                Refresh
+              </button>
+            </div>
           </div>
+
+          <div class="admin-products-toolbar">
+            <div class="search-box admin-search-box">
+              <label class="sr-only" for="admin-order-search">Search orders</label>
+              <input
+                id="admin-order-search"
+                type="search"
+                placeholder="Search by order ref, name, email, or phone..."
+                autocomplete="off"
+              >
+              <button id="clear-admin-order-search" class="clear-search" type="button" aria-label="Clear order search" hidden>×</button>
+            </div>
+
+            <div class="admin-filter-group">
+              <label class="sr-only" for="admin-order-status-filter">Filter by order status</label>
+              <select id="admin-order-status-filter" class="admin-filter-select">
+                <option value="All">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="dispatched">Dispatched</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+
+              <label class="sr-only" for="admin-order-date-filter">Filter by order date</label>
+              <select id="admin-order-date-filter" class="admin-filter-select">
+                <option value="All">All dates</option>
+                <option value="today">Today</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+                <option value="month">This month</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="admin-orders-count" class="admin-products-count" aria-live="polite"></p>
+
+          <div id="orders-loading" class="admin-card admin-state-card" role="status" aria-live="polite">
+            <p class="eyebrow">LOADING ORDERS</p>
+            <h3>Fetching customer orders from Supabase...</h3>
+            <p>Loading order references, customer details, and statuses.</p>
+          </div>
+
+          <div id="orders-error" class="admin-card admin-state-card admin-state-error" role="alert" hidden>
+            <p class="eyebrow">CONNECTION ISSUE</p>
+            <h3>Unable to load orders right now.</h3>
+            <p id="orders-error-message">Please check your connection or session and try again.</p>
+            <button id="retry-orders-btn" type="button" class="button button-gold">Try again</button>
+          </div>
+
+          <div id="orders-list-container" hidden></div>
         </div>
       </div>
     </section>
@@ -498,6 +555,94 @@
         <div class="admin-modal-actions">
           <button id="cancel-delete-category-btn" type="button" class="button button-outline">Close</button>
           <button id="confirm-delete-category-btn" type="button" class="button button-danger">Delete category</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="admin-order-modal" role="dialog" aria-modal="true" aria-labelledby="admin-order-modal-title" aria-hidden="true">
+    <div class="modal-card admin-order-modal-card">
+      <button id="close-admin-order-modal" class="icon-button modal-close" type="button" aria-label="Close order details">×</button>
+      <div class="admin-modal-body">
+        <div class="admin-order-modal-head">
+          <div>
+            <p class="eyebrow">ORDER DETAILS</p>
+            <h2 id="admin-order-modal-title">Order</h2>
+            <p class="admin-order-modal-date" id="order-detail-date"></p>
+          </div>
+          <span class="admin-status-badge" id="order-detail-status-badge">Pending</span>
+        </div>
+
+        <div class="admin-order-detail-grid">
+          <section class="admin-order-detail-card" aria-label="Customer and delivery information">
+            <h3>Customer &amp; delivery</h3>
+            <dl class="admin-detail-dl">
+              <div><dt>Customer</dt><dd id="order-detail-customer-name"></dd></div>
+              <div><dt>Phone</dt><dd id="order-detail-customer-phone"></dd></div>
+              <div><dt>Email</dt><dd id="order-detail-customer-email"></dd></div>
+              <div><dt>Address</dt><dd id="order-detail-address"></dd></div>
+              <div><dt>City / State</dt><dd id="order-detail-city-state"></dd></div>
+              <div><dt>Instructions</dt><dd id="order-detail-instructions"></dd></div>
+            </dl>
+            <div id="order-whatsapp-box" class="admin-whatsapp-box"></div>
+          </section>
+
+          <section class="admin-order-detail-card" aria-label="Payment and totals">
+            <h3>Payment &amp; totals</h3>
+            <dl class="admin-detail-dl">
+              <div><dt>Order ref</dt><dd id="order-detail-ref" class="admin-order-ref"></dd></div>
+              <div><dt>Method</dt><dd id="order-detail-payment-method"></dd></div>
+              <div><dt>Payment status</dt><dd id="order-detail-payment-status"></dd></div>
+              <div><dt>Payment ref</dt><dd id="order-detail-payment-ref"></dd></div>
+              <div><dt>Subtotal</dt><dd id="order-detail-subtotal"></dd></div>
+              <div><dt>Delivery fee</dt><dd id="order-detail-delivery-fee"></dd></div>
+              <div><dt>Total</dt><dd><strong id="order-detail-total"></strong></dd></div>
+            </dl>
+            <div class="admin-security-note admin-order-lock-note">
+              <strong>Read-only financial records</strong>
+              <span>Payment status, payment references, and totals are locked by database controls and cannot be modified here.</span>
+            </div>
+          </section>
+        </div>
+
+        <section class="admin-order-items-section" aria-label="Ordered products">
+          <h3>Ordered items</h3>
+          <div id="order-detail-items-container"></div>
+        </section>
+
+        <section class="admin-order-status-section" aria-label="Update order status">
+          <h3>Update order status</h3>
+          <form id="admin-order-status-form" class="admin-order-status-form" novalidate>
+            <div class="form-field admin-status-select-field">
+              <label for="order-detail-status-select">Order status</label>
+              <select id="order-detail-status-select" name="order_status">
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="dispatched">Dispatched</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+            <button id="save-order-status-btn" type="submit" class="button button-gold admin-refresh-btn">
+              Update status
+            </button>
+          </form>
+
+          <div id="order-cancel-confirm-box" class="admin-security-note admin-blocked-note admin-cancel-confirm-box" hidden>
+            <strong>Confirm order cancellation</strong>
+            <span>Are you sure you want to mark order <strong id="cancel-confirm-order-ref"></strong> as cancelled?</span>
+            <div class="admin-cancel-confirm-actions">
+              <button id="abort-cancel-order-btn" type="button" class="button button-outline admin-btn-sm">Keep current status</button>
+              <button id="confirm-cancel-order-btn" type="button" class="button button-danger admin-btn-sm">Confirm cancellation</button>
+            </div>
+          </div>
+
+          <div id="admin-order-status-feedback" class="checkout-status" role="status" aria-live="polite" hidden></div>
+        </section>
+
+        <div class="admin-modal-actions">
+          <button id="close-order-modal-footer-btn" type="button" class="button button-outline">Close</button>
         </div>
       </div>
     </div>

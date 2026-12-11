@@ -461,6 +461,14 @@
     });
   }
 
+  async function fetchOrderItems(orderId) {
+    if (!orderId) return [];
+    return request(
+      "/rest/v1/order_items?select=*&order_id=eq." + encodeURIComponent(orderId) + "&order=created_at.asc",
+      { headers: buildHeaders(true) }
+    );
+  }
+
   async function updateOrderStatus(id, orderStatus) {
     return request("/rest/v1/orders?id=eq." + encodeURIComponent(id), {
       method: "PATCH",
@@ -498,6 +506,7 @@
     isImageUrlInUse,
     createOrder,
     fetchOrders,
+    fetchOrderItems,
     updateOrderStatus
   };
 })();

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>Track My Order | ABBYLUXEHAVEN</title>
+  <meta name="description" content="Check the live status and progress of your ABBYLUXEHAVEN order.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">WHERE STYLE MEETS ELEGANCE · Nationwide delivery available</div>
+
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="ABBYLUXEHAVEN home">
+      <span class="brand-mark">A<span class="gold-swoosh">〜</span>L</span>
+      <span class="brand-name">ABBYLUXEHAVEN<small>WHERE STYLE MEETS ELEGANCE</small></span>
+    </a>
+
+    <nav id="site-nav" aria-label="Primary navigation">
+      <a href="index.html#shop">Shop</a>
+      <a href="index.html#about">About</a>
+      <a href="index.html#contact">Contact</a>
+      <a href="track-order.html" aria-current="page">Track My Order</a>
+      <a href="checkout.html">Checkout</a>
+    </nav>
+
+    <div class="header-actions">
+      <a class="cart-button" href="index.html#shop" aria-label="Shopping bag count">
+        Bag <span id="cart-count" data-cart-count>0</span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="site-nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="checkout-page">
+    <section class="checkout-hero">
+      <div class="checkout-hero-inner">
+        <a class="back-link" href="index.html#shop">← Continue shopping</a>
+        <p class="eyebrow">ORDER STATUS</p>
+        <h1>Track your <em>order.</em></h1>
+        <p class="checkout-subtitle">Enter your order reference and the phone number used at checkout to check live progress.</p>
+      </div>
+    </section>
+
+    <section class="checkout-container">
+      <div class="track-layout">
+        <form id="track-order-form" class="checkout-form-card" novalidate>
+          <div class="form-section-head">
+            <p class="eyebrow">VERIFY ORDER DETAILS</p>
+            <h2>Look up your order</h2>
+          </div>
+
+          <div class="track-form-fields">
+            <div class="form-field">
+              <label for="track-order-ref">Order reference <span aria-hidden="true">*</span></label>
+              <input
+                id="track-order-ref"
+                name="orderRef"
+                type="text"
+                maxlength="48"
+                autocomplete="off"
+                placeholder="e.g. ALH-20261211-A1B2C3"
+                required
+              >
+              <span class="field-error" id="error-track-ref" role="alert"></span>
+            </div>
+
+            <div class="form-field">
+              <label for="track-phone">Phone number used at checkout <span aria-hidden="true">*</span></label>
+              <input
+                id="track-phone"
+                name="phone"
+                type="tel"
+                maxlength="30"
+                autocomplete="tel"
+                placeholder="e.g. 0803 000 0000"
+                required
+              >
+              <span class="field-error" id="error-track-phone" role="alert"></span>
+            </div>
+          </div>
+
+          <div id="track-form-status" class="checkout-status" role="alert" aria-live="assertive" hidden></div>
+
+          <div class="checkout-submit-group">
+            <button id="track-submit-btn" type="submit" class="button button-gold full-width">
+              Check Order Status ↗
+            </button>
+          </div>
+
+          <div class="checkout-security-note">
+            <strong>Privacy protected.</strong>
+            <span>We verify both your order reference and phone number on the server and display only non-sensitive order progress.</span>
+          </div>
+        </form>
+
+        <section class="checkout-summary-card track-result-card" aria-label="Order tracking status" aria-live="polite">
+          <div id="track-empty-state" class="track-state-panel">
+            <p class="eyebrow">LIVE PROGRESS TRACKER</p>
+            <h2>Ready when you are.</h2>
+            <p>Your order reference starts with <strong>ALH-</strong> and appears in your checkout confirmation and WhatsApp order message.</p>
+          </div>
+
+          <div id="track-loading-state" class="track-state-panel" role="status" hidden>
+            <p class="eyebrow">LOOKING UP ORDER</p>
+            <h2>Checking order status...</h2>
+            <p>Verifying your order reference and phone number securely.</p>
+          </div>
+
+          <div id="track-error-state" class="track-state-panel" role="alert" hidden>
+            <p class="eyebrow">ORDER NOT FOUND</p>
+            <h2>We couldn't find a match.</h2>
+            <p id="track-error-message">No matching order was found for that order reference and phone number. Please check your details and try again.</p>
+            <a class="button button-outline track-whatsapp-help" id="track-error-whatsapp" data-whatsapp-link href="#" target="_blank" rel="noopener noreferrer">
+              Need help? Chat on WhatsApp ↗
+            </a>
+          </div>
+
+          <div id="track-result-state" hidden>
+            <div class="track-result-head">
+              <div>
+                <p class="eyebrow">VERIFIED ORDER</p>
+                <h2 id="result-order-ref">ALH-</h2>
+                <p class="track-result-dates">
+                  Placed <span id="result-order-date"></span>
+                  <span id="result-updated-wrap" hidden> · Updated <span id="result-order-updated"></span></span>
+                </p>
+              </div>
+              <span class="admin-status-badge track-status-pill" id="result-status-badge">Pending</span>
+            </div>
+
+            <div id="track-progress-section">
+              <ol class="track-steps" id="track-progress-steps" aria-label="Order delivery stages">
+                <li class="track-step" data-step="pending">
+                  <span class="track-step-marker" aria-hidden="true">1</span>
+                  <div class="track-step-copy">
+                    <strong>Pending</strong>
+                    <small>Order received and awaiting confirmation.</small>
+                  </div>
+                </li>
+                <li class="track-step" data-step="confirmed">
+                  <span class="track-step-marker" aria-hidden="true">2</span>
+                  <div class="track-step-copy">
+                    <strong>Confirmed</strong>
+                    <small>Order and item availability confirmed.</small>
+                  </div>
+                </li>
+                <li class="track-step" data-step="processing">
+                  <span class="track-step-marker" aria-hidden="true">3</span>
+                  <div class="track-step-copy">
+                    <strong>Processing</strong>
+                    <small>Your items are being prepared and packed.</small>
+                  </div>
+                </li>
+                <li class="track-step" data-step="dispatched">
+                  <span class="track-step-marker" aria-hidden="true">4</span>
+                  <div class="track-step-copy">
+                    <strong>Dispatched</strong>
+                    <small>Your order is on the way for delivery.</small>
+                  </div>
+                </li>
+                <li class="track-step" data-step="delivered">
+                  <span class="track-step-marker" aria-hidden="true">5</span>
+                  <div class="track-step-copy">
+                    <strong>Delivered</strong>
+                    <small>Order delivered. Thank you for shopping with us.</small>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div id="track-cancelled-box" class="track-cancelled-box" hidden>
+              <p class="eyebrow">ORDER CANCELLED</p>
+              <h3>This order has been cancelled.</h3>
+              <p>If you did not expect this status or would like to place a new order, message our order desk on WhatsApp.</p>
+              <a class="button button-outline" id="track-cancelled-whatsapp" data-whatsapp-link href="#" target="_blank" rel="noopener noreferrer">
+                Contact us on WhatsApp ↗
+              </a>
+            </div>
+
+            <div class="track-result-actions">
+              <button id="track-refresh-btn" type="button" class="button button-outline full-width">
+                Refresh Status
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="footer-brand" href="index.html">ABBYLUXEHAVEN</a>
+    <span>CLOTHING · SNEAKERS · SHOES · BAGS · JEWELLERY · WATCHES · FRAGRANCES</span>
+    <a class="footer-track-link" href="track-order.html">Track My Order</a>
+    <small>© <span id="year"></span> ABBYLUXEHAVEN. All rights reserved.</small>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="store-utils.js"></script>
+  <script src="track-order.js"></script>
+</body>
+</html>
