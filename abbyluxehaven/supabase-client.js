@@ -247,12 +247,18 @@
     return request("/rest/v1/categories?select=*&order=sort_order.asc,name.asc");
   }
 
-  async function createCategory(name, sortOrder) {
-    const slug = String(name)
+  function buildCategorySlug(name) {
+    const slug = String(name || "")
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
+    return slug || "category-" + Date.now();
+  }
+
+  async function createCategory(name, sortOrder) {
+    const cleanSort = Number(sortOrder);
+    const safeSortOrder = Number.isInteger(cleanSort) && cleanSort >= 0 ? cleanSort : 10;
     return request("/rest/v1/categories", {
       method: "POST",
       headers: buildHeaders(true, {
@@ -261,16 +267,29 @@
       }),
       body: JSON.stringify({
         name: String(name).trim(),
-        slug: slug || "category-" + Date.now(),
-        sort_order: Number(sortOrder) || 99
+        slug: buildCategorySlug(name),
+        sort_order: safeSortOrder
       })
+    });
+  }
+
+  async function updateCategory(id, payload) {
+    return request("/rest/v1/categories?id=eq." + encodeURIComponent(id), {
+      method: "PATCH",
+      headers: buildHeaders(true, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation"
+      }),
+      body: JSON.stringify(payload)
     });
   }
 
   async function deleteCategory(id) {
     return request("/rest/v1/categories?id=eq." + encodeURIComponent(id), {
       method: "DELETE",
-      headers: buildHeaders(true)
+      headers: buildHeaders(true, {
+        Prefer: "return=representation"
+      })
     });
   }
 
@@ -467,6 +486,7 @@
     verifyAdminSession,
     fetchCategories,
     createCategory,
+    updateCategory,
     deleteCategory,
     fetchProducts,
     createProduct,

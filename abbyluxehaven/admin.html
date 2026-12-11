@@ -266,11 +266,50 @@
         </div>
 
         <div id="admin-panel-categories" class="admin-panel" role="tabpanel" hidden>
-          <div class="admin-card">
-            <p class="eyebrow">STAGE 2 MODULE</p>
-            <h2>Category management</h2>
-            <p>Category creation and removal controls will be enabled here in Stage 2.</p>
+          <div class="admin-overview-head">
+            <div>
+              <p class="eyebrow">CATALOGUE TAXONOMY</p>
+              <h2>Manage categories</h2>
+            </div>
+            <div class="admin-shell-actions">
+              <button id="refresh-categories-btn" type="button" class="button button-outline admin-refresh-btn">
+                Refresh
+              </button>
+              <button id="open-add-category-btn" type="button" class="button button-gold admin-refresh-btn">
+                + Add category
+              </button>
+            </div>
           </div>
+
+          <div class="admin-products-toolbar">
+            <div class="search-box admin-search-box">
+              <label class="sr-only" for="admin-category-search">Search categories</label>
+              <input
+                id="admin-category-search"
+                type="search"
+                placeholder="Search categories by name or slug..."
+                autocomplete="off"
+              >
+              <button id="clear-admin-category-search" class="clear-search" type="button" aria-label="Clear category search" hidden>×</button>
+            </div>
+          </div>
+
+          <p id="admin-categories-count" class="admin-products-count" aria-live="polite"></p>
+
+          <div id="categories-loading" class="admin-card admin-state-card" role="status" aria-live="polite">
+            <p class="eyebrow">LOADING CATEGORIES</p>
+            <h3>Fetching categories from Supabase...</h3>
+            <p>Loading category names, sort order, and live product counts.</p>
+          </div>
+
+          <div id="categories-error" class="admin-card admin-state-card admin-state-error" role="alert" hidden>
+            <p class="eyebrow">CONNECTION ISSUE</p>
+            <h3>Unable to load categories right now.</h3>
+            <p id="categories-error-message">Please check your connection or session and try again.</p>
+            <button id="retry-categories-btn" type="button" class="button button-gold">Try again</button>
+          </div>
+
+          <div id="categories-list-container" hidden></div>
         </div>
 
         <div id="admin-panel-orders" class="admin-panel" role="tabpanel" hidden>
@@ -401,6 +440,64 @@
         <div class="admin-modal-actions">
           <button id="cancel-delete-product-btn" type="button" class="button button-outline">Cancel</button>
           <button id="confirm-delete-product-btn" type="button" class="button button-danger">Delete product</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="admin-category-modal" role="dialog" aria-modal="true" aria-labelledby="admin-category-modal-title" aria-hidden="true">
+    <div class="modal-card admin-delete-card">
+      <button id="close-admin-category-modal" class="icon-button modal-close" type="button" aria-label="Close category form">×</button>
+      <div class="admin-modal-body">
+        <p class="eyebrow" id="admin-category-modal-eyebrow">NEW CATEGORY</p>
+        <h2 id="admin-category-modal-title">Add category</h2>
+
+        <form id="admin-category-form" novalidate>
+          <div class="form-field">
+            <label for="category-form-name">Category name <span aria-hidden="true">*</span></label>
+            <input id="category-form-name" name="name" type="text" maxlength="80" placeholder="e.g. Accessories" required>
+            <span class="field-error" id="error-category-name" role="alert"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="category-form-sort">Display sort order</label>
+            <input id="category-form-sort" name="sort_order" type="number" min="0" max="9999" step="1" placeholder="10">
+            <span class="field-error" id="error-category-sort" role="alert"></span>
+          </div>
+
+          <div id="category-rename-note" class="admin-security-note" hidden>
+            <strong>Safe category rename</strong>
+            <span>Renaming this category updates all products currently assigned to it automatically in PostgreSQL.</span>
+          </div>
+
+          <div id="admin-category-form-status" class="checkout-status" role="alert" aria-live="assertive" hidden></div>
+
+          <div class="admin-modal-actions">
+            <button id="cancel-admin-category-btn" type="button" class="button button-outline">Cancel</button>
+            <button id="save-admin-category-btn" type="submit" class="button button-gold">Create category</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="admin-delete-category-modal" role="dialog" aria-modal="true" aria-labelledby="admin-delete-category-title" aria-hidden="true">
+    <div class="modal-card admin-delete-card">
+      <button id="close-admin-delete-category-modal" class="icon-button modal-close" type="button" aria-label="Close category delete dialog">×</button>
+      <div class="admin-modal-body">
+        <p class="eyebrow" id="delete-category-eyebrow">CONFIRM DELETION</p>
+        <h2 id="admin-delete-category-title">Delete category?</h2>
+        <p id="delete-category-confirm-copy" class="admin-delete-copy">
+          Are you sure you want to delete the category <strong id="delete-category-name"></strong>?
+        </p>
+        <div id="delete-category-blocked" class="admin-security-note admin-blocked-note" hidden>
+          <strong>Cannot delete category in use</strong>
+          <span id="delete-category-blocked-message"></span>
+        </div>
+        <div id="admin-delete-category-status" class="checkout-status" role="alert" aria-live="assertive" hidden></div>
+        <div class="admin-modal-actions">
+          <button id="cancel-delete-category-btn" type="button" class="button button-outline">Close</button>
+          <button id="confirm-delete-category-btn" type="button" class="button button-danger">Delete category</button>
         </div>
       </div>
     </div>

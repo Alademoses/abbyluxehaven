@@ -116,6 +116,51 @@
   let deletingProductTarget = null;
   let lastProductFocusEl = null;
 
+  // Categories management DOM references
+  const refreshCategoriesBtn = document.getElementById("refresh-categories-btn");
+  const openAddCategoryBtn = document.getElementById("open-add-category-btn");
+  const adminCategorySearchInput = document.getElementById("admin-category-search");
+  const clearAdminCategorySearchBtn = document.getElementById("clear-admin-category-search");
+  const adminCategoriesCountEl = document.getElementById("admin-categories-count");
+  const categoriesLoadingEl = document.getElementById("categories-loading");
+  const categoriesErrorEl = document.getElementById("categories-error");
+  const categoriesErrorMessageEl = document.getElementById("categories-error-message");
+  const retryCategoriesBtn = document.getElementById("retry-categories-btn");
+  const categoriesListContainer = document.getElementById("categories-list-container");
+
+  // Category Add / Edit Modal DOM references
+  const categoryModal = document.getElementById("admin-category-modal");
+  const closeCategoryModalBtn = document.getElementById("close-admin-category-modal");
+  const cancelCategoryModalBtn = document.getElementById("cancel-admin-category-btn");
+  const categoryModalEyebrow = document.getElementById("admin-category-modal-eyebrow");
+  const categoryModalTitle = document.getElementById("admin-category-modal-title");
+  const categoryForm = document.getElementById("admin-category-form");
+  const categoryNameInput = document.getElementById("category-form-name");
+  const categorySortInput = document.getElementById("category-form-sort");
+  const categoryRenameNoteEl = document.getElementById("category-rename-note");
+  const categoryFormStatusBox = document.getElementById("admin-category-form-status");
+  const saveCategoryBtn = document.getElementById("save-admin-category-btn");
+
+  // Category Delete Modal DOM references
+  const deleteCategoryModal = document.getElementById("admin-delete-category-modal");
+  const closeDeleteCategoryModalBtn = document.getElementById("close-admin-delete-category-modal");
+  const cancelDeleteCategoryBtn = document.getElementById("cancel-delete-category-btn");
+  const confirmDeleteCategoryBtn = document.getElementById("confirm-delete-category-btn");
+  const deleteCategoryNameEl = document.getElementById("delete-category-name");
+  const deleteCategoryConfirmCopyEl = document.getElementById("delete-category-confirm-copy");
+  const deleteCategoryBlockedBox = document.getElementById("delete-category-blocked");
+  const deleteCategoryBlockedMsgEl = document.getElementById("delete-category-blocked-message");
+  const deleteCategoryStatusBox = document.getElementById("admin-delete-category-status");
+
+  let categoriesState = "idle"; // "idle" | "loading" | "ready" | "error"
+  let isLoadingCategories = false;
+  let categorySearchQuery = "";
+  let isSavingCategory = false;
+  let isDeletingCategory = false;
+  let editingCategoryTarget = null;
+  let deletingCategoryTarget = null;
+  let lastCategoryFocusEl = null;
+
   function setFieldError(inputEl, errorId, message) {
     const errorEl = document.getElementById(errorId);
     if (errorEl) {
@@ -170,6 +215,15 @@
       (productsState === "idle" || productsState === "error")
     ) {
       loadProductsData({ verifySession: false });
+    }
+
+    if (
+      target === "categories" &&
+      dashboardShell &&
+      !dashboardShell.hidden &&
+      (categoriesState === "idle" || categoriesState === "error")
+    ) {
+      loadCategoriesData({ verifySession: false });
     }
   }
 
@@ -1013,6 +1067,9 @@
       });
       Store.showToast(nextStock ? "Marked as in stock" : "Marked as out of stock");
       loadOverviewData({ verifySession: false });
+      if (categoriesState === "ready") {
+        renderCategoriesList();
+      }
     } catch (err) {
       if (err && (err.status === 401 || err.status === 403)) {
         await Supabase.signOut().catch(function () {});
@@ -1095,6 +1152,9 @@
       closeProductModal(true);
       await loadProductsData({ verifySession: false });
       loadOverviewData({ verifySession: false });
+      if (categoriesState === "ready") {
+        loadCategoriesData({ verifySession: false });
+      }
 
       Store.showToast(
         cleanupWarning
@@ -1161,6 +1221,9 @@
       closeDeleteModal(true);
       await loadProductsData({ verifySession: false });
       loadOverviewData({ verifySession: false });
+      if (categoriesState === "ready") {
+        loadCategoriesData({ verifySession: false });
+      }
 
       Store.showToast(
         imageCleaned
@@ -1210,6 +1273,590 @@
     setProductsState("idle");
   }
 
+  // ---------------------------------------------------------------------------
+  // Stage 4: Category Management
+  // ---------------------------------------------------------------------------
+  function setCategoriesState(stateName, errorMessage) {
+    categoriesState = stateName;
+    if (categoriesLoadingEl) categoriesLoadingEl.hidden = stateName !== "loading";
+    if (categoriesErrorEl) categoriesErrorEl.hidden = stateName !== "error";
+    if (categoriesListContainer) categoriesListContainer.hidden = stateName !== "ready";
+    if (openAddCategoryBtn) openAddCategoryBtn.disabled = stateName !== "ready";
+    if (categoriesErrorMessageEl && stateName === "error") {
+      categoriesErrorMessageEl.textContent =
+        errorMessage || "Unable to fetch categories from Supabase right now. Please try again.";
+    }
+    if (stateName === "loading" && adminCategoriesCountEl) {
+      adminCategoriesCountEl.textContent = "Loading categories...";
+    } else if (stateName === "error" && adminCategoriesCountEl) {
+      adminCategoriesCountEl.textContent = "Unable to load categories";
+    }
+  }
+
+  function buildCategorySlug(name) {
+    const slug = String(name || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    return slug;
+  }
+
+  function getCategoryProductCounts(productsList) {
+    const counts = new Map();
+    (productsList || []).forEach(function (product) {
+      if (!product || !product.category) return;
+      const key = String(product.category);
+      const entry = counts.get(key) || { total: 0, inStock: 0 };
+      entry.total += 1;
+      if (product.in_stock === true) {
+        entry.inStock += 1;
+      }
+      counts.set(key, entry);
+    });
+    return counts;
+  }
+
+  function getFilteredAdminCategories() {
+    const query = categorySearchQuery.trim().toLowerCase();
+    return adminCategories.filter(function (category) {
+      if (!category) return false;
+      if (!query) return true;
+      const haystack = (
+        (category.name || "") + " " +
+        (category.slug || "")
+      ).toLowerCase();
+      return haystack.indexOf(query) !== -1;
+    });
+  }
+
+  function resetAdminCategoryFilters() {
+    categorySearchQuery = "";
+    if (adminCategorySearchInput) adminCategorySearchInput.value = "";
+    if (clearAdminCategorySearchBtn) clearAdminCategorySearchBtn.hidden = true;
+    renderCategoriesList();
+  }
+
+  function renderCategoriesList() {
+    if (!categoriesListContainer || categoriesState !== "ready") return;
+    const esc = Store.escapeHtml;
+    const countsMap = getCategoryProductCounts(adminProducts);
+    const visible = getFilteredAdminCategories();
+
+    if (adminCategoriesCountEl) {
+      if (!adminCategories.length) {
+        adminCategoriesCountEl.textContent = "0 categories";
+      } else {
+        adminCategoriesCountEl.textContent =
+          "Showing " + visible.length + " of " + adminCategories.length +
+          (adminCategories.length === 1 ? " category" : " categories");
+      }
+    }
+
+    if (!adminCategories.length) {
+      categoriesListContainer.innerHTML =
+        '<div class="admin-card admin-empty-block">' +
+        "<p><strong>No categories configured yet.</strong></p>" +
+        "<p>Create your first store category before assigning products.</p>" +
+        '<button type="button" class="button button-gold admin-empty-cta" id="empty-add-category-btn">+ Add category</button>' +
+        "</div>";
+      return;
+    }
+
+    if (!visible.length) {
+      categoriesListContainer.innerHTML =
+        '<div class="admin-card admin-empty-block">' +
+        "<p><strong>No categories matched your search.</strong></p>" +
+        "<p>Try another keyword or clear your search filter.</p>" +
+        '<button type="button" class="button button-outline admin-empty-cta" id="reset-admin-category-filters-btn">Reset search</button>' +
+        "</div>";
+      return;
+    }
+
+    const rowsHtml = visible.map(function (cat) {
+      const id = String(cat.id || "");
+      const name = String(cat.name || "");
+      const slug = String(cat.slug || "");
+      const sortOrder = Number.isFinite(Number(cat.sort_order)) ? Number(cat.sort_order) : 10;
+      const countInfo = countsMap.get(name) || { total: 0, inStock: 0 };
+      const countLabel = countInfo.total === 1 ? "1 product" : countInfo.total + " products";
+      const stockSub = countInfo.total > 0 ? " (" + countInfo.inStock + " in stock)" : "";
+
+      return (
+        "<tr>" +
+        '<td data-label="Category">' +
+        '<div class="admin-category-cell">' +
+        "<strong>" + esc(name) + "</strong>" +
+        (slug ? '<small class="admin-category-slug">/' + esc(slug) + "</small>" : "") +
+        "</div>" +
+        "</td>" +
+        '<td data-label="Products">' +
+        '<span class="admin-status-badge ' + (countInfo.total > 0 ? "status-in-stock" : "") + '">' +
+        esc(countLabel) +
+        "</span>" +
+        (stockSub ? '<small class="admin-category-stock-note">' + esc(stockSub) + "</small>" : "") +
+        "</td>" +
+        '<td data-label="Sort order">' + esc(String(sortOrder)) + "</td>" +
+        '<td data-label="Actions">' +
+        '<div class="admin-row-actions">' +
+        '<button type="button" class="details-button" data-edit-category="' + esc(id) + '">Edit</button>' +
+        '<button type="button" class="details-button admin-btn-danger-outline" data-delete-category="' + esc(id) + '">Delete</button>' +
+        "</div>" +
+        "</td>" +
+        "</tr>"
+      );
+    }).join("");
+
+    categoriesListContainer.innerHTML =
+      '<div class="admin-card admin-section-card">' +
+      '<div class="admin-table-wrap">' +
+      '<table class="admin-orders-table admin-categories-table">' +
+      "<thead><tr>" +
+      "<th>Category</th>" +
+      "<th>Products</th>" +
+      "<th>Sort order</th>" +
+      "<th>Actions</th>" +
+      "</tr></thead>" +
+      "<tbody>" + rowsHtml + "</tbody>" +
+      "</table>" +
+      "</div>" +
+      "</div>";
+  }
+
+  async function loadCategoriesData(options) {
+    if (isLoadingCategories) return;
+    if (!dashboardShell || dashboardShell.hidden) return;
+
+    const shouldVerifySession = Boolean(options && options.verifySession);
+    isLoadingCategories = true;
+    setCategoriesState("loading");
+
+    if (refreshCategoriesBtn) {
+      refreshCategoriesBtn.disabled = true;
+      refreshCategoriesBtn.textContent = "Refreshing...";
+    }
+
+    try {
+      if (shouldVerifySession) {
+        const verification = await Supabase.verifyAdminSession();
+        if (!verification || !verification.authenticated || !verification.isAdmin || !verification.user) {
+          showView("login");
+          setLoginStatus("error", "Your administrator session has expired. Please sign in again.");
+          return;
+        }
+      }
+
+      const results = await Promise.all([
+        Supabase.fetchCategories(),
+        Supabase.fetchProducts(true)
+      ]);
+
+      const categories = results[0];
+      const products = results[1];
+
+      if (!Array.isArray(categories) || !Array.isArray(products)) {
+        throw new Error("Unexpected response format from Supabase.");
+      }
+
+      adminCategories = categories;
+      adminProducts = products;
+      populateCategorySelects();
+      setCategoriesState("ready");
+      renderCategoriesList();
+
+      if (productsState === "ready") {
+        renderProductsList();
+      }
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        await Supabase.signOut().catch(function () {});
+        showView("login");
+        setLoginStatus("error", "Your administrator session is no longer valid. Please sign in again.");
+        return;
+      }
+      setCategoriesState(
+        "error",
+        "Unable to fetch categories from Supabase right now. Please check your connection and try again."
+      );
+    } finally {
+      isLoadingCategories = false;
+      if (refreshCategoriesBtn) {
+        refreshCategoriesBtn.disabled = false;
+        refreshCategoriesBtn.textContent = "Refresh";
+      }
+    }
+  }
+
+  function validateCategoryFormField(fieldKey) {
+    if (fieldKey === "name" && categoryNameInput) {
+      const val = categoryNameInput.value.trim();
+      if (!val) {
+        setFieldError(categoryNameInput, "error-category-name", "Please enter a category name.");
+        return false;
+      }
+      if (val.length > 80) {
+        setFieldError(categoryNameInput, "error-category-name", "Category name must be 80 characters or fewer.");
+        return false;
+      }
+      const editId = editingCategoryTarget ? String(editingCategoryTarget.id) : "";
+      const duplicateName = adminCategories.some(function (cat) {
+        return cat &&
+          String(cat.id) !== editId &&
+          String(cat.name || "").trim().toLowerCase() === val.toLowerCase();
+      });
+      if (duplicateName) {
+        setFieldError(categoryNameInput, "error-category-name", "A category with this name already exists.");
+        return false;
+      }
+      const candidateSlug = buildCategorySlug(val);
+      if (candidateSlug) {
+        const duplicateSlug = adminCategories.some(function (cat) {
+          return cat &&
+            String(cat.id) !== editId &&
+            String(cat.slug || "").trim().toLowerCase() === candidateSlug;
+        });
+        if (duplicateSlug) {
+          setFieldError(
+            categoryNameInput,
+            "error-category-name",
+            "This name produces the same URL slug as an existing category. Choose a slightly different name."
+          );
+          return false;
+        }
+      }
+      setFieldError(categoryNameInput, "error-category-name", "");
+      return true;
+    }
+
+    if (fieldKey === "sort" && categorySortInput) {
+      const raw = categorySortInput.value.trim();
+      if (!raw) {
+        setFieldError(categorySortInput, "error-category-sort", "");
+        return true;
+      }
+      if (!/^\d+$/.test(raw)) {
+        setFieldError(categorySortInput, "error-category-sort", "Enter a whole number (0 or greater).");
+        return false;
+      }
+      const num = Number(raw);
+      if (!Number.isSafeInteger(num) || num < 0 || num > 9999) {
+        setFieldError(categorySortInput, "error-category-sort", "Sort order must be between 0 and 9999.");
+        return false;
+      }
+      setFieldError(categorySortInput, "error-category-sort", "");
+      return true;
+    }
+
+    return true;
+  }
+
+  function validateCategoryForm() {
+    const nameOk = validateCategoryFormField("name");
+    const sortOk = validateCategoryFormField("sort");
+    if (!nameOk && categoryNameInput) {
+      categoryNameInput.focus();
+    } else if (!sortOk && categorySortInput) {
+      categorySortInput.focus();
+    }
+    return nameOk && sortOk;
+  }
+
+  function openCategoryModal(category) {
+    if (!categoryModal || !categoryForm) return;
+    lastCategoryFocusEl = document.activeElement;
+    setStatusBox(categoryFormStatusBox, "", "");
+    setFieldError(categoryNameInput, "error-category-name", "");
+    setFieldError(categorySortInput, "error-category-sort", "");
+
+    if (category && category.id) {
+      editingCategoryTarget = category;
+      if (categoryModalEyebrow) categoryModalEyebrow.textContent = "EDIT CATEGORY";
+      if (categoryModalTitle) categoryModalTitle.textContent = "Rename or update category";
+      if (saveCategoryBtn) saveCategoryBtn.textContent = "Save changes";
+      if (categoryNameInput) categoryNameInput.value = category.name || "";
+      if (categorySortInput) {
+        categorySortInput.value = category.sort_order != null ? String(category.sort_order) : "10";
+      }
+      if (categoryRenameNoteEl) categoryRenameNoteEl.hidden = false;
+    } else {
+      editingCategoryTarget = null;
+      if (categoryModalEyebrow) categoryModalEyebrow.textContent = "NEW CATEGORY";
+      if (categoryModalTitle) categoryModalTitle.textContent = "Add category";
+      if (saveCategoryBtn) saveCategoryBtn.textContent = "Create category";
+      categoryForm.reset();
+      if (categorySortInput) categorySortInput.value = "10";
+      if (categoryRenameNoteEl) categoryRenameNoteEl.hidden = true;
+    }
+
+    categoryModal.classList.add("open");
+    categoryModal.setAttribute("aria-hidden", "false");
+    if (categoryNameInput) categoryNameInput.focus();
+  }
+
+  function closeCategoryModal(force) {
+    if (!categoryModal || !categoryModal.classList.contains("open")) return;
+    if (isSavingCategory && !force) return;
+
+    categoryModal.classList.remove("open");
+    categoryModal.setAttribute("aria-hidden", "true");
+    editingCategoryTarget = null;
+    setStatusBox(categoryFormStatusBox, "", "");
+
+    if (!force && lastCategoryFocusEl && typeof lastCategoryFocusEl.focus === "function") {
+      lastCategoryFocusEl.focus();
+    }
+    lastCategoryFocusEl = null;
+  }
+
+  function openDeleteCategoryModal(category) {
+    if (!deleteCategoryModal || !category || !category.id) return;
+    lastCategoryFocusEl = document.activeElement;
+    deletingCategoryTarget = category;
+    setStatusBox(deleteCategoryStatusBox, "", "");
+
+    const countsMap = getCategoryProductCounts(adminProducts);
+    const countInfo = countsMap.get(String(category.name || "")) || { total: 0, inStock: 0 };
+    const productCount = countInfo.total;
+
+    if (deleteCategoryNameEl) {
+      deleteCategoryNameEl.textContent = category.name || "this category";
+    }
+
+    if (productCount > 0) {
+      if (deleteCategoryConfirmCopyEl) deleteCategoryConfirmCopyEl.hidden = true;
+      if (deleteCategoryBlockedBox) deleteCategoryBlockedBox.hidden = false;
+      if (deleteCategoryBlockedMsgEl) {
+        deleteCategoryBlockedMsgEl.textContent =
+          productCount + (productCount === 1 ? " product currently uses " : " products currently use ") +
+          "\"" + String(category.name || "") + "\". Reassign those products to another category in the Products tab before deleting this category.";
+      }
+      if (confirmDeleteCategoryBtn) {
+        confirmDeleteCategoryBtn.hidden = true;
+        confirmDeleteCategoryBtn.disabled = true;
+      }
+    } else {
+      if (deleteCategoryConfirmCopyEl) deleteCategoryConfirmCopyEl.hidden = false;
+      if (deleteCategoryBlockedBox) deleteCategoryBlockedBox.hidden = true;
+      if (deleteCategoryBlockedMsgEl) deleteCategoryBlockedMsgEl.textContent = "";
+      if (confirmDeleteCategoryBtn) {
+        confirmDeleteCategoryBtn.hidden = false;
+        confirmDeleteCategoryBtn.disabled = false;
+        confirmDeleteCategoryBtn.textContent = "Delete category";
+      }
+    }
+
+    deleteCategoryModal.classList.add("open");
+    deleteCategoryModal.setAttribute("aria-hidden", "false");
+    if (cancelDeleteCategoryBtn) cancelDeleteCategoryBtn.focus();
+  }
+
+  function closeDeleteCategoryModal(force) {
+    if (!deleteCategoryModal || !deleteCategoryModal.classList.contains("open")) return;
+    if (isDeletingCategory && !force) return;
+
+    deleteCategoryModal.classList.remove("open");
+    deleteCategoryModal.setAttribute("aria-hidden", "true");
+    deletingCategoryTarget = null;
+    setStatusBox(deleteCategoryStatusBox, "", "");
+
+    if (!force && lastCategoryFocusEl && typeof lastCategoryFocusEl.focus === "function") {
+      lastCategoryFocusEl.focus();
+    }
+    lastCategoryFocusEl = null;
+  }
+
+  function formatCategoryWriteError(err, fallbackMsg) {
+    if (!err) return fallbackMsg;
+    if (err.status === 401 || err.status === 403) {
+      return "Your administrator session is no longer authorised. Please sign in again.";
+    }
+    const raw = String(err.message || "");
+    const lower = raw.toLowerCase();
+    if (lower.indexOf("categories_name_key") !== -1) {
+      return "A category with this name already exists.";
+    }
+    if (lower.indexOf("categories_slug_key") !== -1) {
+      return "A category with a matching slug already exists. Choose a different name.";
+    }
+    if (lower.indexOf("duplicate key") !== -1 || err.status === 409) {
+      if (lower.indexOf("foreign key") !== -1 || lower.indexOf("products_category_fkey") !== -1) {
+        return "This category still has products assigned to it. Reassign those products to another category first.";
+      }
+      return "A category with this name already exists.";
+    }
+    if (lower.indexOf("foreign key") !== -1 || lower.indexOf("products_category_fkey") !== -1) {
+      return "This category still has products assigned to it. Reassign those products to another category first.";
+    }
+    if (lower.indexOf("failed to fetch") !== -1) {
+      return "Network error while contacting Supabase. Please check your connection.";
+    }
+    return raw || fallbackMsg;
+  }
+
+  async function handleCategoryFormSubmit(event) {
+    event.preventDefault();
+    if (isSavingCategory) return;
+
+    setStatusBox(categoryFormStatusBox, "", "");
+    if (!validateCategoryForm()) {
+      setStatusBox(categoryFormStatusBox, "error", "Please fix the highlighted category fields.");
+      return;
+    }
+
+    const cleanName = categoryNameInput.value.trim();
+    const rawSort = categorySortInput ? categorySortInput.value.trim() : "";
+    const sortOrder = rawSort ? Number(rawSort) : 10;
+    const isEdit = Boolean(editingCategoryTarget && editingCategoryTarget.id);
+    const targetId = isEdit ? String(editingCategoryTarget.id) : "";
+    const existingSlug = isEdit ? String(editingCategoryTarget.slug || "") : "";
+
+    isSavingCategory = true;
+    if (saveCategoryBtn) {
+      saveCategoryBtn.disabled = true;
+      saveCategoryBtn.textContent = "Saving...";
+    }
+
+    try {
+      const verification = await Supabase.verifyAdminSession();
+      if (!verification || !verification.authenticated || !verification.isAdmin || !verification.user) {
+        closeCategoryModal(true);
+        showView("login");
+        setLoginStatus("error", "Your administrator session expired. Please sign in again.");
+        return;
+      }
+
+      const computedSlug = buildCategorySlug(cleanName) || existingSlug || ("category-" + Date.now());
+      const savedRows = isEdit
+        ? await Supabase.updateCategory(targetId, {
+            name: cleanName,
+            slug: computedSlug,
+            sort_order: sortOrder
+          })
+        : await Supabase.createCategory(cleanName, sortOrder);
+
+      if (!Array.isArray(savedRows) || !savedRows.length) {
+        throw new Error(isEdit ? "Category could not be updated." : "Category could not be created.");
+      }
+
+      isSavingCategory = false;
+      closeCategoryModal(true);
+      await loadCategoriesData({ verifySession: false });
+      if (productsState === "ready") {
+        loadProductsData({ verifySession: false });
+      }
+      loadOverviewData({ verifySession: false });
+
+      Store.showToast(isEdit ? "Category updated" : "Category added");
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        isSavingCategory = false;
+        closeCategoryModal(true);
+        await Supabase.signOut().catch(function () {});
+        showView("login");
+        setLoginStatus("error", "Your administrator session is no longer valid. Please sign in again.");
+        return;
+      }
+      setStatusBox(
+        categoryFormStatusBox,
+        "error",
+        formatCategoryWriteError(err, "Could not save category right now. Please try again.")
+      );
+    } finally {
+      isSavingCategory = false;
+      if (saveCategoryBtn) {
+        saveCategoryBtn.disabled = false;
+        saveCategoryBtn.textContent = editingCategoryTarget ? "Save changes" : "Create category";
+      }
+    }
+  }
+
+  async function handleConfirmDeleteCategory() {
+    if (isDeletingCategory || !deletingCategoryTarget) return;
+
+    const target = deletingCategoryTarget;
+    const targetId = String(target.id || "");
+    const targetName = String(target.name || "");
+
+    isDeletingCategory = true;
+    setStatusBox(deleteCategoryStatusBox, "", "");
+    if (confirmDeleteCategoryBtn) {
+      confirmDeleteCategoryBtn.disabled = true;
+      confirmDeleteCategoryBtn.textContent = "Deleting...";
+    }
+
+    try {
+      const verification = await Supabase.verifyAdminSession();
+      if (!verification || !verification.authenticated || !verification.isAdmin || !verification.user) {
+        closeDeleteCategoryModal(true);
+        showView("login");
+        setLoginStatus("error", "Your administrator session expired. Please sign in again.");
+        return;
+      }
+
+      // Live re-check of referencing products right before deletion
+      const freshProducts = await Supabase.fetchProducts(true);
+      if (Array.isArray(freshProducts)) {
+        adminProducts = freshProducts;
+        const freshCount = freshProducts.filter(function (p) {
+          return p && p.category === targetName;
+        }).length;
+        if (freshCount > 0) {
+          isDeletingCategory = false;
+          openDeleteCategoryModal(target);
+          return;
+        }
+      }
+
+      const deletedRows = await Supabase.deleteCategory(targetId);
+      if (!Array.isArray(deletedRows) || !deletedRows.length) {
+        throw new Error("Category could not be deleted or was already removed.");
+      }
+
+      isDeletingCategory = false;
+      closeDeleteCategoryModal(true);
+      await loadCategoriesData({ verifySession: false });
+      if (productsState === "ready") {
+        loadProductsData({ verifySession: false });
+      }
+      loadOverviewData({ verifySession: false });
+
+      Store.showToast("Category deleted");
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        isDeletingCategory = false;
+        closeDeleteCategoryModal(true);
+        await Supabase.signOut().catch(function () {});
+        showView("login");
+        setLoginStatus("error", "Your administrator session is no longer valid. Please sign in again.");
+        return;
+      }
+      setStatusBox(
+        deleteCategoryStatusBox,
+        "error",
+        formatCategoryWriteError(err, "Unable to delete this category right now.")
+      );
+    } finally {
+      isDeletingCategory = false;
+      if (confirmDeleteCategoryBtn) {
+        confirmDeleteCategoryBtn.disabled = false;
+        confirmDeleteCategoryBtn.textContent = "Delete category";
+      }
+    }
+  }
+
+  function resetCategoriesUI() {
+    closeCategoryModal(true);
+    closeDeleteCategoryModal(true);
+    categoriesState = "idle";
+    isLoadingCategories = false;
+    categorySearchQuery = "";
+    if (adminCategorySearchInput) adminCategorySearchInput.value = "";
+    if (clearAdminCategorySearchBtn) clearAdminCategorySearchBtn.hidden = true;
+    if (adminCategoriesCountEl) adminCategoriesCountEl.textContent = "";
+    if (categoriesListContainer) categoriesListContainer.innerHTML = "";
+    setCategoriesState("idle");
+  }
+
   function showView(viewName, user) {
     if (checkingSection) checkingSection.hidden = viewName !== "checking";
     if (loginSection) loginSection.hidden = viewName !== "login";
@@ -1230,6 +1877,7 @@
 
     resetOverviewUI();
     resetProductsUI();
+    resetCategoriesUI();
     if (userEmailEl) {
       userEmailEl.textContent = "";
     }
@@ -1616,6 +2264,14 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
+    if (deleteCategoryModal && deleteCategoryModal.classList.contains("open")) {
+      closeDeleteCategoryModal(false);
+      return;
+    }
+    if (categoryModal && categoryModal.classList.contains("open")) {
+      closeCategoryModal(false);
+      return;
+    }
     if (deleteModal && deleteModal.classList.contains("open")) {
       closeDeleteModal(false);
       return;
@@ -1624,6 +2280,119 @@
       closeProductModal(false);
     }
   });
+
+  // Categories management event listeners
+  if (refreshCategoriesBtn) {
+    refreshCategoriesBtn.addEventListener("click", function () {
+      loadCategoriesData({ verifySession: true });
+    });
+  }
+  if (retryCategoriesBtn) {
+    retryCategoriesBtn.addEventListener("click", function () {
+      loadCategoriesData({ verifySession: true });
+    });
+  }
+  if (openAddCategoryBtn) {
+    openAddCategoryBtn.addEventListener("click", function () {
+      openCategoryModal(null);
+    });
+  }
+
+  if (adminCategorySearchInput) {
+    adminCategorySearchInput.addEventListener("input", function () {
+      categorySearchQuery = adminCategorySearchInput.value;
+      if (clearAdminCategorySearchBtn) {
+        clearAdminCategorySearchBtn.hidden = categorySearchQuery.trim().length === 0;
+      }
+      renderCategoriesList();
+    });
+  }
+  if (clearAdminCategorySearchBtn) {
+    clearAdminCategorySearchBtn.addEventListener("click", function () {
+      categorySearchQuery = "";
+      if (adminCategorySearchInput) {
+        adminCategorySearchInput.value = "";
+        adminCategorySearchInput.focus();
+      }
+      clearAdminCategorySearchBtn.hidden = true;
+      renderCategoriesList();
+    });
+  }
+
+  if (categoriesListContainer) {
+    categoriesListContainer.addEventListener("click", function (event) {
+      if (event.target.closest("#empty-add-category-btn")) {
+        openCategoryModal(null);
+        return;
+      }
+      if (event.target.closest("#reset-admin-category-filters-btn")) {
+        resetAdminCategoryFilters();
+        return;
+      }
+
+      const editBtn = event.target.closest("[data-edit-category]");
+      if (editBtn) {
+        const target = adminCategories.find(function (c) {
+          return c && String(c.id) === editBtn.dataset.editCategory;
+        });
+        if (target) openCategoryModal(target);
+        return;
+      }
+
+      const deleteBtn = event.target.closest("[data-delete-category]");
+      if (deleteBtn) {
+        const target = adminCategories.find(function (c) {
+          return c && String(c.id) === deleteBtn.dataset.deleteCategory;
+        });
+        if (target) openDeleteCategoryModal(target);
+      }
+    });
+  }
+
+  [
+    ["name", categoryNameInput, "input"],
+    ["sort", categorySortInput, "input"]
+  ].forEach(function (entry) {
+    const key = entry[0];
+    const el = entry[1];
+    const evt = entry[2];
+    if (!el) return;
+    el.addEventListener(evt, function () {
+      if (el.getAttribute("aria-invalid") === "true") {
+        validateCategoryFormField(key);
+      }
+    });
+  });
+
+  if (categoryForm) {
+    categoryForm.addEventListener("submit", handleCategoryFormSubmit);
+  }
+  if (closeCategoryModalBtn) {
+    closeCategoryModalBtn.addEventListener("click", function () { closeCategoryModal(false); });
+  }
+  if (cancelCategoryModalBtn) {
+    cancelCategoryModalBtn.addEventListener("click", function () { closeCategoryModal(false); });
+  }
+  if (categoryModal) {
+    categoryModal.addEventListener("click", function (event) {
+      if (event.target === categoryModal) closeCategoryModal(false);
+    });
+  }
+
+  if (confirmDeleteCategoryBtn) {
+    confirmDeleteCategoryBtn.addEventListener("click", handleConfirmDeleteCategory);
+  }
+  if (closeDeleteCategoryModalBtn) {
+    closeDeleteCategoryModalBtn.addEventListener("click", function () { closeDeleteCategoryModal(false); });
+  }
+  if (cancelDeleteCategoryBtn) {
+    cancelDeleteCategoryBtn.addEventListener("click", function () { closeDeleteCategoryModal(false); });
+  }
+  if (deleteCategoryModal) {
+    deleteCategoryModal.addEventListener("click", function (event) {
+      if (event.target === deleteCategoryModal) closeDeleteCategoryModal(false);
+    });
+  }
 
   tabButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {

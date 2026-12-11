@@ -1515,6 +1515,7 @@ footer small {
 .admin-state-card[hidden],
 #overview-content[hidden],
 #products-list-container[hidden],
+#categories-list-container[hidden],
 .button[hidden] {
   display: none;
 }
@@ -2241,6 +2242,38 @@ footer small {
   font-size: 13px;
   line-height: 1.7;
   color: #5e5950;
+}
+
+/* Admin Category Management
+   -------------------------------------------------------------------------- */
+.admin-category-cell strong {
+  display: block;
+  font: 15px / 1.3 Georgia, serif;
+  color: var(--ink);
+}
+
+.admin-category-slug {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.admin-category-stock-note {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+#admin-category-form .form-field {
+  margin-bottom: 14px;
+}
+
+.admin-blocked-note {
+  border-left-color: #9f2d2d;
+  background: #fff8f8;
 }
 
 /* Tablet Breakpoint
